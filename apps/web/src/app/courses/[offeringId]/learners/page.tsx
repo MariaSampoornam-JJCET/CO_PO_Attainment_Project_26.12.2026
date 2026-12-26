@@ -7,9 +7,11 @@ import { PrintButton } from "./PrintButton";
 import { MeetingCard } from "./MeetingCard";
 import { AssignmentGrid } from "./AssignmentGrid";
 import { prisma } from "@copo/db";
+import { ActionPlan } from "./ActionPlan";
+import { ACTIONS, GUIDANCE, PROBLEMS, getEntries, suggestMentoring, type MentorRow } from "@/lib/coursefile";
 
 const pct = (n: number | null) => (n === null ? "-" : `${n.toFixed(1)}%`);
-const TABS = [...EXAM_TYPES.map((t) => ({ key: t, label: EXAM_LABEL[t] })), { key: "UNI", label: "University" }, { key: "SUMMARY", label: "Summary" }, { key: "OVERALL", label: "Overall" }, { key: "ASSIGN", label: "Assignments" }];
+const TABS = [...EXAM_TYPES.map((t) => ({ key: t, label: EXAM_LABEL[t] })), { key: "UNI", label: "University" }, { key: "SUMMARY", label: "Summary" }, { key: "OVERALL", label: "Overall" }, { key: "ASSIGN", label: "Assignments" }, { key: "ACTION", label: "Action plan" }];
 
 function Bars({ title, groups, series }: { title: string; groups: string[]; series: { name: string; color: string; values: number[] }[] }) {
   const top = Math.max(1, ...series.flatMap((s) => s.values));
@@ -129,6 +131,30 @@ export default async function LearnersPage({ params, searchParams }: { params: P
           <p className="mt-2 text-xs text-slate-500">The impact analysis compares the slow count before the retest with the university result.</p>
           <Bars title="Slow and fast learners" groups={[...d.summary.map((s) => EXAM_LABEL[s.type]), "University"]} series={[{ name: "Slow", color: "bg-red-400", values: [...d.summary.map((s) => s.now.slow), u.slow] }, { name: "Fast", color: "bg-green-500", values: [...d.summary.map((s) => s.now.fast), u.fast] }]} />
           {d.summary.length > 0 && <Bars title="Mark distribution (students per range)" groups={[...MARK_BUCKETS]} series={d.summary.map((s, i) => ({ name: EXAM_LABEL[s.type], color: ["bg-indigo-400", "bg-amber-400", "bg-teal-500"][i % 3], values: MARK_BUCKETS.map((b) => s.dist[b]) }))} />}
+        </section>
+      )}
+
+      {tab === "ACTION" && (
+        <section className="card">
+          <h3 className="text-sm font-semibold">Slow learners: mentoring and parents (for the course file)</h3>
+          {await (async () => {
+            const saved = await getEntries<Record<string, MentorRow>>(offeringId, "MENTOR");
+            const exams = EXAM_TYPES.filter((t) => d.exams[t]);
+            if (exams.length === 0) return <p className="mt-2 text-sm text-slate-600">Enter marks for a test in step 3 first.</p>;
+            return exams.map((t) => {
+              const rows = meetingList(d, t, "slow").map((s) => {
+                const sug = suggestMentoring(s.row.original, s.arrears);
+                const m = saved[t]?.[s.studentId] ?? sug;
+                return { studentId: s.studentId, regNo: s.regNo, name: s.name, arrears: s.arrears, mark: s.row.original === null ? "AB" : String(Math.round(((s.row.original / 100) * d.exams[t].maxMarks) * 10) / 10), problem: m.problem, guidance: m.guidance, action: m.action };
+              });
+              return (
+                <div key={t} className="mt-4 border-t border-slate-200 pt-3">
+                  <h4 className="text-sm font-semibold">{EXAM_LABEL[t]}</h4>
+                  <div className="mt-2"><ActionPlan offeringId={offeringId} exam={t} label={EXAM_LABEL[t]} rows={rows} opts={{ problems: PROBLEMS, guidance: GUIDANCE, actions: ACTIONS }} canEdit={canEdit} /></div>
+                </div>
+              );
+            });
+          })()}
         </section>
       )}
 

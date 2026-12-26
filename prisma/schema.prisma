@@ -183,13 +183,14 @@ model CourseOffering {
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
 
-  course          Course           @relation(fields: [courseId], references: [id])
-  owner           User             @relation(fields: [ownerId], references: [id])
+  course          Course            @relation(fields: [courseId], references: [id])
+  owner           User              @relation(fields: [ownerId], references: [id])
   students        Student[]
   cos             CO[]
   exams           Exam[]
   surveyEntries   SurveyEntry[]
   surveyLink      SurveyLink?
+  fileEntries     CourseFileEntry[]
   surveyResponses SurveyResponse[]
 
   @@index([ownerId])
@@ -211,6 +212,7 @@ model Student {
   see             SeeResult?
   surveyResponses SurveyResponse[]
   assignmentMarks AssignmentMark[]
+  activityMarks   ActivityMark[]
 
   @@unique([offeringId, regNo])
 }
@@ -374,6 +376,7 @@ model SurveyLink {
   id         String       @id @default(cuid())
   offeringId String       @unique
   token      String       @unique // random, 128-bit
+  accessCode String? // optional class code the students must type (shared, not a login)
   status     SurveyStatus @default(DRAFT)
   opensAt    DateTime?
   closesAt   DateTime?
@@ -435,4 +438,37 @@ model AssignmentMark {
   student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
   @@unique([studentId, number])
+}
+
+/// Marks of course-file activities, out of a stated maximum: flipped class sessions 1-5 (10), project reviews 1-3 (20),
+/// content beyond the syllabus (10). Course file only; never part of CO attainment.
+model ActivityMark {
+  id        String   @id @default(cuid())
+  studentId String
+  kind      String // "FLIPPED", "PROJECT", "CBS"
+  slot      Int
+  value     Float?
+  absent    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, kind, slot])
+}
+
+/// Free-form course file content, one row per (kind, key): checklist ticks, mentoring records, flipped class sessions,
+/// project batches, content beyond the syllabus.
+model CourseFileEntry {
+  id         String   @id @default(cuid())
+  offeringId String
+  kind       String
+  key        String
+  data       Json
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  offering CourseOffering @relation(fields: [offeringId], references: [id])
+
+  @@unique([offeringId, kind, key])
 }

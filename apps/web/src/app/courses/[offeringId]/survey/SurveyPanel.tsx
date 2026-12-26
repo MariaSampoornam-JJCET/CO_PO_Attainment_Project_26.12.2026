@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { saveManualCounts, saveSurveyQuestions, setSurveyLink } from "@/app/actions/survey";
+import { saveManualCounts, saveSurveyQuestions, setSurveyCode, setSurveyLink } from "@/app/actions/survey";
 
 type Co = { id: string; code: string; text: string };
 type Row = { id: string; coId: string; slot: number; text: string; source: "ONLINE" | "MANUAL"; counts: { n5: number; n4: number; n3: number; n2: number; n1: number }; pct: number | null };
@@ -14,7 +14,7 @@ const Note = ({ m }: { m: Msg }) => m?.error ? <p role="alert" className="mt-2 r
 
 export function SurveyPanel(p: {
   offeringId: string; canEdit: boolean; cos: Co[]; entries: { coId: string; slot: number; text: string }[]; mode: "ONLINE" | "MANUAL";
-  link: { status: "DRAFT" | "OPEN" | "CLOSED"; closesAt: string | null } | null; url: string | null; qr: string | null; rows: Row[];
+  link: { status: "DRAFT" | "OPEN" | "CLOSED"; closesAt: string | null; accessCode: string } | null; url: string | null; qr: string | null; rows: Row[];
   responded: number; total: number; missing: string[];
 }) {
   const key = (coId: string, slot: number) => `${coId}:${slot}`;
@@ -25,6 +25,7 @@ export function SurveyPanel(p: {
   const [counts, setCounts] = useState<Record<string, number[]>>(Object.fromEntries(p.rows.map((r) => [r.id, [r.counts.n5, r.counts.n4, r.counts.n3, r.counts.n2, r.counts.n1]])));
   const [pending, start] = useTransition();
   const [copied, setCopied] = useState(false);
+  const [code, setCode] = useState(p.link?.accessCode ?? ""); const [codeMsg, setCodeMsg] = useState<Msg>();
 
   const saveQ = () => start(async () => setQm(await saveSurveyQuestions(p.offeringId, mode, p.cos.flatMap((c) => ([1, 2] as const).map((slot) => ({ coId: c.id, slot, text: text[key(c.id, slot)] ?? "" }))))));
   const fill = () => { const n = { ...text }; for (const c of p.cos) for (const s of [1, 2] as const) if (!n[key(c.id, s)]?.trim()) n[key(c.id, s)] = suggest(c, s); setText(n); setQm({ ok: "Suggested questions filled in. Edit them if you like, then press Save questions." }); };
@@ -74,6 +75,16 @@ export function SurveyPanel(p: {
             </div>
           )}
           <Note m={lm} />
+          {p.link && (
+            <div className="mt-3 text-sm">
+              <label className="font-medium">Class code (optional extra check)
+                <input className="field mt-1 max-w-xs" value={code} maxLength={30} onChange={(e) => setCode(e.target.value)} disabled={!p.canEdit} placeholder="for example IT-A-2026" />
+              </label>
+              <p className="mt-1 text-slate-600">If you set a code, a student must type it with the register number. Tell it to the class in person; it stops people who only have the link. Leave it empty for no code.</p>
+              {p.canEdit && <button className="btn-light mt-2" disabled={pending} onClick={() => start(async () => setCodeMsg(await setSurveyCode(p.offeringId, code)))}>Save class code</button>}
+              <Note m={codeMsg} />
+            </div>
+          )}
           {p.url && (
             <div className="mt-3 flex flex-wrap items-start gap-4">
               {p.qr && <img src={p.qr} alt="QR code of the survey link" width={144} height={144} />}

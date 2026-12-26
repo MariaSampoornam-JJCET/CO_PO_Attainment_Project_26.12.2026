@@ -5,11 +5,16 @@ import { submitSurvey } from "@/app/actions/survey";
 
 const SCALE = [[5, "Very high"], [4, "High"], [3, "Average"], [2, "Below average"], [1, "Low"]] as const;
 
-export function SurveyForm({ token, questions }: { token: string; questions: { id: string; co: string; text: string }[] }) {
+export function SurveyForm({ token, questions, needsCode }: { token: string; questions: { id: string; co: string; text: string }[]; needsCode: boolean }) {
   const [state, action, pending] = useActionState(submitSurvey.bind(null, token), undefined);
   if (state?.done) return <p role="status" className="mt-4 rounded-md bg-green-50 px-3 py-3 text-sm text-green-800">Thank you. Your answers were submitted.</p>;
   return (
     <form action={action} className="mt-4 space-y-5">
+      {needsCode && (
+        <label className="block text-sm font-medium">Class code (given by your faculty)
+          <input name="code" className="field mt-1" autoComplete="off" required />
+        </label>
+      )}
       <label className="block text-sm font-medium">Register number
         <input name="regNo" className="field mt-1" autoComplete="off" required />
       </label>

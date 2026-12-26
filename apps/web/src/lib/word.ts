@@ -137,3 +137,90 @@ export async function assignmentMarksDoc(h: Header, no: string, rows: (Person & 
     ...signatures("Course Handling Faculty", "HOD"),
   ] }] }));
 }
+
+const PAGE = { margin: { top: 1000, bottom: 1000, left: 1200, right: 1200, header: 400 } };
+const save = (children: (Paragraph | Table)[], extraSections: (Paragraph | Table)[][] = []) =>
+  Packer.toBuffer(new Document({ sections: [children, ...extraSections].map((c) => ({ properties: { page: PAGE }, headers: letterhead(), children: c })) }));
+
+/** Any list as a boxed table: heading lines, an optional info line, the table and the signature block. */
+export async function tableDoc(h: Header, o: { heading: string; sub?: string; info?: string; headers: string[]; widths: number[]; rows: string[][]; left?: string; right?: string }): Promise<Buffer> {
+  return save([
+    ...title(h),
+    para(o.heading, { bold: true, align: AlignmentType.CENTER, after: 60, size: 26, underline: true }),
+    ...(o.sub ? [para(o.sub, { bold: true, align: AlignmentType.CENTER, after: 60 })] : []),
+    para(o.info ?? `${h.courseCode} - ${h.courseName} · ${secTail(h)}`, { align: AlignmentType.CENTER, after: 200 }),
+    grid(o.headers, o.widths, o.rows),
+    ...signatures(o.left ?? "Faculty", o.right ?? "HOD"),
+  ]);
+}
+
+/** Slow learners' record (mentoring): problem faced, guidance, action taken, signature. Same table as the department's record. */
+export async function mentoringDoc(h: Header, o: { examLabel: string; designation: string; facultyName: string; batch: string; rows: (Person & { problem: string; guidance: string; action: string })[] }): Promise<Buffer> {
+  const info = (a: string, b: string, c: string, d: string) => new TableRow({ children: [cell(a, { bold: true, w: 20 }), cell(b, { w: 30 }), cell(c, { bold: true, w: 22 }), cell(d, { w: 28 })] });
+  return save([
+    para(`SLOW LEARNERS' RECORDS / ${o.examLabel.toUpperCase()}`, { bold: true, align: AlignmentType.CENTER, after: 160, size: 26 }),
+    new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: [
+      info("Programme/Dept", h.dept.replace(/^department of /i, "").toUpperCase(), "Academic Year", h.academicYear),
+      info("Faculty Name", o.facultyName, "Batch (Year of Admission)", o.batch),
+      info("Designation", o.designation.toUpperCase(), "Year/Semester", `${h.yearSem} - ${h.section.split("-").pop()!.trim()}`),
+    ] }),
+    para("", { after: 120 }),
+    grid(["S.No.", "Register No.", "Name of Student", "Problem Faced by Students", "Brief of Guidance / Advice given to the student", "Action Taken", "Signature of Students"], [6, 14, 17, 17, 22, 12, 12],
+      o.rows.map((r, i) => [String(i + 1), r.regNo, r.name, r.problem, r.guidance, r.action, ""])),
+    ...signatures("Faculty In-charge", "HOD/" + (h.hod.split("/")[1] ?? "")),
+  ]);
+}
+
+/** The parent's acknowledgement letter for the parents meeting, one page per student (the department's letter format). */
+export async function parentsLetterDoc(h: Header, o: { facultyName: string; designation: string; deptName: string; year: string; batchYears: string; students: Person[]; meetingDate: string }): Promise<Buffer> {
+  const page = (s: Person) => [
+    para("From", { after: 60 }),
+    para("----------------------------", { after: 0 }), para("P/O. " + s.name, { after: 0 }),
+    para(`${o.year} Yr ${h.dept.replace(/^department of /i, "").split(" ").map((w) => w[0]).join("")}, (${o.batchYears})`, { after: 0 }),
+    para("J. J. College of Engineering and Technology,", { after: 0 }), para("Trichy-620009.", { after: 160 }),
+    para("To,", { after: 60 }),
+    para(`${o.facultyName},`, { after: 0 }), para(`${o.designation},`, { after: 0 }), para(`${h.dept},`, { after: 0 }),
+    para("J. J. College of Engineering and Technology,", { after: 0 }), para("Trichy-620009.", { after: 240 }),
+    para("Sub: Attending Parents Meeting – Reg", { after: 240 }),
+    para("Madam,", { after: 200 }),
+    para(`My ward ${s.name} (${s.regNo}) studying ${o.year} Yr in J. J. College of Engineering and Technology. I attended your parents meeting on ${o.meetingDate || "_____________"} at your college. From this meeting we came to know about my ward's performance as well as scores of examinations. In future I will also support your effort to get more marks. Thanking you for inviting me to attend the meeting.`, { align: AlignmentType.JUSTIFIED, after: 600 }),
+    para("Yours Sincerely", { align: AlignmentType.RIGHT, after: 360 }),
+    para("Place:", { after: 120 }), para("Date:", { after: 0 }),
+  ];
+  const all = o.students.map(page);
+  return save(all[0] ?? [para("No students.")], all.slice(1));
+}
+
+/** Report on Flipped Classroom: the department's two-column report table, one per session. */
+export async function flippedReportDoc(h: Header, o: { sessions: { no: number; topic: string; date: string; students: string; materials: string; activities: string; kLevel: string; views: string; remarks: string }[]; faculty: string }): Promise<Buffer> {
+  const sec = (s: (typeof o.sessions)[number]) => {
+    const r = (a: string, b: string) => new TableRow({ children: [cell(a, { bold: true, w: 30 }), cell(b, { w: 70 })] });
+    return [
+      para("Report on Flipped Classroom", { bold: true, align: AlignmentType.CENTER, after: 160, size: 26, underline: true }),
+      new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: [
+        r("Department / Programme", `${h.dept.replace(/^department of /i, "")} · B.Tech (Information Technology)`),
+        r("Subject Name / Code / Date", `${h.courseName} / ${h.courseCode} / ${fmtDate(s.date)}`),
+        r("Session", `Flipped Classroom - ${s.no}`),
+        r("No. of Students", s.students), r("Materials Provided", s.materials),
+        r("Name of Faculty / Designation", o.faculty), r("Topic(s)", s.topic), r("Remarks about the session", s.remarks),
+        r("Activities Performed", s.activities), r("Knowledge Level Delivered", s.kLevel), r("Any Other Views", s.views),
+      ] }),
+      ...signatures("Faculty", "HoD/" + (h.hod.split("/")[1] ?? "")),
+    ];
+  };
+  const all = o.sessions.map(sec);
+  return save(all[0] ?? [para("No flipped class sessions have been entered.")], all.slice(1));
+}
+
+/** MCQ sheet with answer key, for flipped class quizzes and content beyond the syllabus. */
+export async function mcqDoc(h: Header, o: { heading: string; topic: string; questions: { q: string; options: string[]; answer: number }[] }): Promise<Buffer> {
+  const L = ["A", "B", "C", "D"];
+  return save([
+    ...title(h),
+    para(o.heading, { bold: true, align: AlignmentType.CENTER, after: 60, size: 26 }),
+    para(o.topic, { bold: true, align: AlignmentType.CENTER, after: 200 }),
+    ...o.questions.flatMap((q, i) => [para(`${i + 1}. ${q.q}`, { bold: true, after: 40 }), ...q.options.map((t, k) => para(`${L[k]}) ${t}`, { after: 20 }))]),
+    para("Answer Key:", { bold: true, before: 200, after: 60 }),
+    ...o.questions.map((q, i) => para(`${i + 1}. ${L[q.answer] ?? "-"}`, { after: 20 })),
+  ]);
+}

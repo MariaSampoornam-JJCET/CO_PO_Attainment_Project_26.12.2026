@@ -22,7 +22,7 @@ export default async function PublicSurvey({ params }: { params: Promise<{ token
       <h1 className="text-lg font-semibold">Course end survey</h1>
       <p className="text-sm text-slate-600">{c.code} · {c.name}</p>
       <p className="mt-2 text-sm text-slate-600">Rate how well you can do each of the following. Your answers help improve the course. You can submit once.</p>
-      <SurveyForm token={token} questions={link.offering.surveyEntries.map((e) => ({ id: e.id, co: e.co.code, text: e.text }))} />
+      <SurveyForm token={token} questions={link.offering.surveyEntries.map((e) => ({ id: e.id, co: e.co.code, text: e.text }))} needsCode={!!link.accessCode} />
     </div>,
   );
 }

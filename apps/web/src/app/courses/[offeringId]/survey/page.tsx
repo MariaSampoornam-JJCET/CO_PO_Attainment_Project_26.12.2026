@@ -40,7 +40,7 @@ export default async function SurveyPage({ params }: { params: Promise<{ offerin
       offeringId={offeringId} canEdit={canEdit} cos={cos}
       entries={entries.map((e) => ({ coId: e.coId, slot: e.slot, text: e.text }))}
       mode={entries[0]?.source ?? "ONLINE"}
-      link={link ? { status: link.status, closesAt: link.closesAt?.toISOString() ?? null } : null}
+      link={link ? { status: link.status, closesAt: link.closesAt?.toISOString() ?? null, accessCode: link.accessCode ?? "" } : null}
       url={url} qr={qr} rows={rows}
       responded={answered.size} total={students.length}
       missing={students.filter((s) => !answered.has(s.id)).map((s) => `${s.regNo} · ${s.name}`)}

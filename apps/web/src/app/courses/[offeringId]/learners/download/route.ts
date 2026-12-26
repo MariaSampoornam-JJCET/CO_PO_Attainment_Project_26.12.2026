@@ -1,6 +1,8 @@
 import { prisma } from "@copo/db";
-import { assignmentMarksDoc, meetingDoc, retestDoc } from "@/lib/word";
+import { assignmentMarksDoc, meetingDoc, mentoringDoc, parentsLetterDoc, retestDoc } from "@/lib/word";
+import { getEntry, suggestMentoring, type MentorRow } from "@/lib/coursefile";
 import { loadOffering } from "@/lib/offering";
+import { fmtDate } from "@/lib/word";
 import { ASSIGNMENT_MAX, assignmentAudience, docHeader, EXAM_LABEL, EXAM_TYPES, learnerData, meetingList } from "@/lib/learners";
 
 const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -43,6 +45,22 @@ export async function GET(req: Request, { params }: { params: Promise<{ offering
     const m = new Map(marks.map((x) => [x.studentId, x.value]));
     const rows = aud.students.map((s) => ({ regNo: s.regNo, name: s.name, mark: m.has(s.studentId) ? String(m.get(s.studentId)) : "" }));
     return send(await assignmentMarksDoc(h, ROMAN[no], rows, ASSIGNMENT_MAX), `assignment-${ROMAN[no]}-marks`);
+  }
+  if (btn === "mentoring" || btn === "parents") {
+    if (!d.exams[exam]) return bad("This exam has no data yet.");
+    const list = meetingList(d, exam, "slow");
+    const examLabel = exam === "MODEL" ? "MODEL EXAM" : `ASSESSMENT TEST - ${ROMAN[EXAM_TYPES.indexOf(exam as (typeof EXAM_TYPES)[number]) + 1]}`;
+    const owner = d.off.owner;
+    const y = h.yearSem.split("/")[0].trim();
+    const start = Number(h.academicYear.slice(0, 4)) - ({ I: 0, II: 1, III: 2, IV: 3 } as Record<string, number>)[y.toUpperCase()];
+    const batchYears = d.off.batch && /\d{4}-\d{4}/.test(d.off.batch) ? d.off.batch : Number.isFinite(start) ? `${start}-${start + 4}` : "";
+    if (btn === "mentoring") {
+      const saved = (await getEntry<Record<string, MentorRow>>(offeringId, "MENTOR", exam)) ?? {};
+      const rows = list.map((s) => ({ regNo: s.regNo, name: s.name, ...(saved[s.studentId] ?? suggestMentoring(s.row.original, s.arrears)) }));
+      const admit = batchYears;
+      return send(await mentoringDoc(h, { examLabel, designation: owner.designation, facultyName: owner.name, batch: admit, rows }), `slow-learners-mentoring-record-${EXAM_LABEL[exam]}`);
+    }
+    return send(await parentsLetterDoc(h, { facultyName: owner.name, designation: owner.designation, deptName: h.dept, year: y, batchYears: Number.isFinite(start) ? `${start}-${start + 4}` : "", students: list.map((s) => ({ regNo: s.regNo, name: s.name })), meetingDate: fmtDate(text("date")) }), `parents-meeting-letters-${EXAM_LABEL[exam]}`);
   }
   return bad("Unknown document.");
 }

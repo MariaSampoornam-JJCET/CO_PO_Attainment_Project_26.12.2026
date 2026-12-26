@@ -81,6 +81,19 @@ async function _saveManualCounts(offeringId: string, counts: { entryId: string; 
   return { ok: "Counts saved." };
 }
 
+/** Optional class code the students must type; empty removes it. */
+async function _setSurveyCode(offeringId: string, code: string): Promise<Msg> {
+  const r = await editableOffering(offeringId);
+  if (!r.ok) return { error: r.error };
+  const c = code.trim();
+  if (c.length > 30) return { error: "The class code is longer than 30 characters." };
+  const link = await prisma.surveyLink.findUnique({ where: { offeringId }, select: { id: true } });
+  if (!link) return { error: "Create the survey link first." };
+  await prisma.surveyLink.update({ where: { offeringId }, data: { accessCode: c || null } });
+  refresh(offeringId);
+  return { ok: c ? "Class code saved. Give it to the students with the link." : "Class code removed." };
+}
+
 export type SubmitState = { error?: string; done?: boolean } | undefined;
 
 /** Public. No login: the link token and the student's register number are the check. One answer per student. */
@@ -90,6 +103,7 @@ async function _submitSurvey(token: string, _prev: SubmitState, form: FormData):
   const now = new Date();
   if (link.status !== "OPEN" || (link.closesAt && link.closesAt <= now) || (link.opensAt && link.opensAt > now)) return { error: "This survey is closed." };
 
+  if (link.accessCode && String(form.get("code") ?? "").trim().toLowerCase() !== link.accessCode.toLowerCase()) return { error: "The class code is not correct. Ask your faculty for the code." };
   const regNo = String(form.get("regNo") ?? "").trim();
   if (!regNo) return { error: "Please enter your register number." };
   const [student, entries] = await Promise.all([
@@ -114,5 +128,6 @@ async function _submitSurvey(token: string, _prev: SubmitState, form: FormData):
 
 export const saveSurveyQuestions = guard(_saveSurveyQuestions);
 export const setSurveyLink = guard(_setSurveyLink);
+export const setSurveyCode = guard(_setSurveyCode);
 export const saveManualCounts = guard(_saveManualCounts);
 export const submitSurvey = guard(_submitSurvey);
