@@ -491,6 +491,11 @@ Known workbook problems, to be recorded in the test file and **not** reproduced:
 ### 10.3 Learner analysis test
 Load the OOP course file's IAT-1 sheet (60 students): expected Performance counts and Category counts are computed by the rules in section 6. The workbook's own results are not used as expected values (the workbook has errors).
 
+Checked on 2026-12-26 against `OOP Course File 2025-26 SL & FL.xlsx` (CS25C07, II-A, 61 students):
+- **IAT-2 and Model:** the app's question-wise totals are identical to the sheet's marks (58 of 58 and 57 of 57 students with marks). Performance and Category follow the rules in section 6 on every row.
+- **Absent students:** the sheet counts an absent student ("A") as a Slow Learner (IAT-2: 22 = 19 + 3 absent; Model: 23 = 19 + 4 absent). The app keeps **Absent** as its own group by decision of the faculty, so its slow count is 19 in both.
+- Known sheet problems, not reproduced: **IAT-I** uses an old three-way category (Slow below 60, Average 60 to 80, Fast above 80), giving 31 / 19 / 10, whereas the rule in section 6 gives 15 slow and 43 fast of the 58 who wrote it; **Model** rows of absent students keep a stale "Bright" Performance copied from IAT-II; one IAT-II row (811325205301, 19 marks) has no Performance.
+
 ### 10.4 Acceptance checklist (Milestone 1)
 | # | Test | Passes when |
 |---|---|---|

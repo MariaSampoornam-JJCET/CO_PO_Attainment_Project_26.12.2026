@@ -86,6 +86,9 @@ export default async function LearnersPage({ params, searchParams }: { params: P
 
       {EXAM_TYPES.includes(tab as (typeof EXAM_TYPES)[number]) && (
         <section className="card">
+          {d.exams[tab] && d.exams[tab].students.some((x) => x.row.category === "No marks") && (
+            <p role="status" className="mb-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">{d.exams[tab].students.filter((x) => x.row.category === "No marks").length} student(s) have no marks and are not marked Absent, so they are in neither the slow nor the fast list. If they were absent, tick Absent for them in <Link className="underline" href={`/courses/${offeringId}/internal?exam=${tab}`}>step 3</Link>.</p>
+          )}
           {!d.exams[tab] ? <p className="text-sm text-slate-600">{EXAM_LABEL[tab]} is marked as not conducted, or has no data. Open step 3 to enter it.</p> : (
             <ExamTable key={tab} offeringId={offeringId} type={tab} maxMarks={d.exams[tab].maxMarks} canEdit={canEdit}
               rows={d.exams[tab].students.map((s) => ({ studentId: s.studentId, regNo: s.regNo, name: s.name, arrears: s.arrears, total: s.total, original: s.row.original, effective: s.row.effective, retest: s.row.retest, performance: s.row.performance, category: s.row.category }))} />
