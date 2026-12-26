@@ -21,6 +21,9 @@ export function Stepper({ offeringId, done }: { offeringId: string; done: Record
       {STEPS.map((s) => {
         const active = path.endsWith(`/${s.key}`);
         const mark = done[s.key] ? "✓ " : "";
+        const locked = (s.key === "attainment" || s.key === "po") && !done.university;
+        if (locked)
+          return <span key={s.key} title="Available after the university result is entered" className="rounded-full border border-dashed border-slate-300 px-3 py-1 text-slate-400">{s.label} (after university result)</span>;
         if (!BUILT.has(s.key))
           return <span key={s.key} title="This step is built in a later release" className="rounded-full border border-dashed border-slate-300 px-3 py-1 text-slate-400">{s.label}</span>;
         return (

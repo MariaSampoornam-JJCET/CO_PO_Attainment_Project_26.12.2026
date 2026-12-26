@@ -10,6 +10,13 @@ export default async function PoPage({ params }: { params: Promise<{ offeringId:
   const a = await courseAttainment(offeringId);
   if (a.rows.length === 0)
     return <section className="card"><p className="text-sm">Add the COs first in <Link className="text-indigo-700 underline" href={`/courses/${offeringId}/cos`}>step 2</Link>.</p></section>;
+  if (a.seeCount === 0)
+    return (
+      <section className="card">
+        <h2 className="text-base font-semibold">PO and PSO attainment</h2>
+        <p role="status" className="mt-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">PO attainment is calculated after the university result. Enter the grades in <Link className="text-indigo-700 underline" href={`/courses/${offeringId}/university`}>step 5</Link> when they are out.</p>
+      </section>
+    );
   const provisional = a.rows.some((r) => r.provisional);
   const cols = a.po.filter((p) => p.maxPO !== null); // columns nobody maps to are left out
   const top = Math.max(3, ...cols.map((p) => p.maxPO ?? 0));
