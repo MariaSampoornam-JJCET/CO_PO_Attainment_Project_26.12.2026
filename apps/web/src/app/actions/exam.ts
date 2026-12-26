@@ -1,5 +1,6 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@copo/db";
 import { checkMark, validatePattern, type Pattern } from "@copo/engine";
@@ -46,20 +47,19 @@ async function applyPattern(examId: string, offeringId: string, pattern: Pattern
         ops.push(prisma.mark.deleteMany({ where: { subPartId: { in: removed.map((s) => s.id) } } }));
         ops.push(prisma.subPart.deleteMany({ where: { id: { in: removed.map((s) => s.id) } } }));
       }
-      ops.push(prisma.questionOption.update({
-        where: { id: o.id },
-        data: { coId: po.co ? coId.get(po.co) ?? null : null, unit: po.unit.trim() || null, area: po.area.trim() || null, kl: po.kl.trim() || null, complexity: po.complexity.trim() || null },
-      }));
+      // Only write what changed: every statement is a slow round trip to the remote database.
+      const next = { coId: po.co ? coId.get(po.co) ?? null : null, unit: po.unit.trim() || null, area: po.area.trim() || null, kl: po.kl.trim() || null, complexity: po.complexity.trim() || null };
+      if (o.coId !== next.coId || (o.unit ?? null) !== next.unit || (o.area ?? null) !== next.area || (o.kl ?? null) !== next.kl || (o.complexity ?? null) !== next.complexity)
+        ops.push(prisma.questionOption.update({ where: { id: o.id }, data: next }));
       po.subParts.forEach((s, i) => {
         const label = String(s.label).trim();
         const old = o.subParts.find((x) => x.label === label);
-        ops.push(old
-          ? prisma.subPart.update({ where: { id: old.id }, data: { maxMarks: s.max, order: i } })
-          : prisma.subPart.create({ data: { optionId: o.id, label, maxMarks: s.max, order: i } }));
+        if (!old) ops.push(prisma.subPart.create({ data: { optionId: o.id, label, maxMarks: s.max, order: i } }));
+        else if (old.maxMarks !== s.max || old.order !== i) ops.push(prisma.subPart.update({ where: { id: old.id }, data: { maxMarks: s.max, order: i } }));
       });
     }
   }
-  await prisma.$transaction(ops);
+  if (ops.length) await prisma.$transaction(ops, { timeout: 60_000, maxWait: 15_000 });
   return null;
 }
 
@@ -130,7 +130,7 @@ export async function saveMarks(offeringId: string, type: string, cells: MarkCel
       update: { value: cell.value, updatedBy: c.r.user.id },
     }));
   }
-  await prisma.$transaction(ops);
+  await prisma.$transaction(ops, { timeout: 60_000, maxWait: 15_000 });
   await prisma.auditLog.create({ data: { userId: c.r.user.id, action: "MARKS_SAVED", entity: "Exam", entityId: exam.id, detail: { cells: cells.length } } });
   return { ok: "Saved" };
 }
@@ -186,24 +186,29 @@ export async function applyMarksUpload(offeringId: string, type: string, rows: {
   const byKey = new Map(cols.map((g) => [g.key, g]));
   const students = await prisma.student.findMany({ where: { offeringId }, select: { id: true, regNo: true } });
   const sid = new Map(students.map((s) => [s.regNo.toUpperCase(), s.id]));
-  const ops: any[] = [];
+  const absentOps: { studentId: string; absent: boolean }[] = [];
+  const ids: string[] = [], sids: string[] = [], spids: string[] = [], vals: (number | null)[] = [];
   for (const row of rows) {
     const studentId = sid.get(row.regNo.trim().toUpperCase());
     if (!studentId) return { error: `${row.regNo} is not in this course's student list.` };
-    ops.push(prisma.examStudent.upsert({ where: { examId_studentId: { examId: exam.id, studentId } }, create: { examId: exam.id, studentId, absent: row.absent }, update: { absent: row.absent } }));
+    absentOps.push({ studentId, absent: row.absent });
     if (row.absent) continue;
     for (const [key, value] of Object.entries(row.cells)) {
       const g = byKey.get(key);
       if (!g) return { error: "The sheet does not match the pattern. Download the template again." };
       if (value !== null && checkMark(value, g.max)) return { error: `${row.regNo}: ${checkMark(value, g.max)}` };
-      ops.push(prisma.mark.upsert({
-        where: { studentId_subPartId: { studentId, subPartId: g.subPartId } },
-        create: { examId: exam.id, studentId, subPartId: g.subPartId, value, updatedBy: c.r.user.id },
-        update: { value, updatedBy: c.r.user.id },
-      }));
+      ids.push(randomUUID()); sids.push(studentId); spids.push(g.subPartId); vals.push(value);
     }
   }
-  for (let i = 0; i < ops.length; i += 500) await prisma.$transaction(ops.slice(i, i + 500));
+  // One statement per 500 cells (a few round trips in all), not one per cell.
+  for (let i = 0; i < ids.length; i += 500) {
+    await prisma.$executeRaw`
+      INSERT INTO "Mark" ("id","examId","studentId","subPartId","value","updatedBy","createdAt","updatedAt")
+      SELECT x.id, ${exam.id}, x.sid, x.spid, x.v, ${c.r.user.id}, now(), now()
+      FROM unnest(${ids.slice(i, i + 500)}::text[], ${sids.slice(i, i + 500)}::text[], ${spids.slice(i, i + 500)}::text[], ${vals.slice(i, i + 500)}::float8[]) AS x(id, sid, spid, v)
+      ON CONFLICT ("studentId","subPartId") DO UPDATE SET "value" = EXCLUDED."value", "updatedBy" = EXCLUDED."updatedBy", "updatedAt" = now()`;
+  }
+  await prisma.$transaction(absentOps.map((a) => prisma.examStudent.upsert({ where: { examId_studentId: { examId: exam.id, studentId: a.studentId } }, create: { examId: exam.id, studentId: a.studentId, absent: a.absent }, update: { absent: a.absent } })), { timeout: 60_000, maxWait: 15_000 });
   await prisma.auditLog.create({ data: { userId: c.r.user.id, action: "MARKS_UPLOADED", entity: "Exam", entityId: exam.id, detail: { students: rows.length } } });
   refresh(offeringId);
   return { ok: `${rows.length} student${rows.length === 1 ? "" : "s"} loaded.` };
