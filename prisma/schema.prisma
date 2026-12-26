@@ -1,0 +1,423 @@
+// CO-PO Attainment system: data model (spec.md section 2).
+// Only R2025 is seeded in this release; regulations stay data, not code.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../packages/db/generated"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  FACULTY
+}
+
+enum SemesterType {
+  ODD
+  EVEN
+}
+
+enum OfferingStatus {
+  OPEN
+  CLOSED
+}
+
+enum ExamType {
+  IAT1
+  IAT2
+  MODEL
+  ESE
+}
+
+enum EntryMode {
+  QUESTION_WISE
+  TOTAL_ONLY
+}
+
+enum PoKind {
+  PO
+  PSO
+}
+
+enum SurveyStatus {
+  DRAFT
+  OPEN
+  CLOSED
+}
+
+enum SurveySource {
+  ONLINE
+  MANUAL
+}
+
+enum SeeMethod {
+  GRADE
+  QUESTION_WISE
+}
+
+model Department {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  shortName String   @unique
+  hodName   String?
+  vision    String?
+  missions  String[]
+  peos      String[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users   User[]
+  courses Course[]
+  pos     PO[]
+}
+
+model User {
+  id                 String    @id @default(cuid())
+  email              String    @unique
+  passwordHash       String
+  name               String
+  designation        String    @default("Assistant Professor")
+  role               Role      @default(FACULTY)
+  departmentId       String
+  active             Boolean   @default(true)
+  mustChangePassword Boolean   @default(true)
+  failedLogins       Int       @default(0)
+  firstFailedAt      DateTime?
+  lockedUntil        DateTime?
+  lastLoginAt        DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  department Department       @relation(fields: [departmentId], references: [id])
+  offerings  CourseOffering[]
+  auditLogs  AuditLog[]
+
+  @@index([departmentId])
+}
+
+model Regulation {
+  id               String   @id @default(cuid())
+  code             String   @unique // "R2025"
+  patternKey       String // "R2025"
+  defaultSeeWeight Float    @default(0.6)
+  poTargetPct      Float    @default(60)
+  coTargetPct      Float? // 80 for R2025
+  seeCutGrade      String? // "B" for R2025
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  pos     PO[]
+  grades  GradeMap[]
+  courses Course[]
+}
+
+model PO {
+  id           String   @id @default(cuid())
+  regulationId String
+  departmentId String? // set only for PSOs
+  code         String // PO1..PO11, PSO1..PSO3
+  kind         PoKind
+  title        String
+  text         String
+  order        Int
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  regulation Regulation  @relation(fields: [regulationId], references: [id])
+  department Department? @relation(fields: [departmentId], references: [id])
+  maps       COPOMap[]
+
+  @@unique([regulationId, departmentId, code])
+  @@index([regulationId])
+}
+
+model GradeMap {
+  id           String   @id @default(cuid())
+  regulationId String
+  grade        String
+  gradePoint   Float
+  markRange    String
+  meaning      String?
+  isFail       Boolean  @default(false)
+  order        Int
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  regulation Regulation @relation(fields: [regulationId], references: [id])
+
+  @@unique([regulationId, grade])
+}
+
+model Course {
+  id           String   @id @default(cuid())
+  departmentId String
+  code         String // "CS25C07"
+  name         String
+  regulationId String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  department Department       @relation(fields: [departmentId], references: [id])
+  regulation Regulation       @relation(fields: [regulationId], references: [id])
+  offerings  CourseOffering[]
+
+  @@unique([departmentId, code, regulationId])
+}
+
+model CourseOffering {
+  id           String         @id @default(cuid())
+  courseId     String
+  ownerId      String
+  academicYear String // "2026-27"
+  semesterType SemesterType
+  yearSem      String // "II/III"
+  section      String // "IT-A"
+  batch        String?
+  seeWeight    Float          @default(0.6) // weight of SEE in the overall direct attainment
+  seeMethod    SeeMethod      @default(GRADE)
+  thresholds   Json? // class, learner and target thresholds (editable)
+  status       OfferingStatus @default(OPEN)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  course          Course           @relation(fields: [courseId], references: [id])
+  owner           User             @relation(fields: [ownerId], references: [id])
+  students        Student[]
+  cos             CO[]
+  exams           Exam[]
+  surveyEntries   SurveyEntry[]
+  surveyLink      SurveyLink?
+  surveyResponses SurveyResponse[]
+
+  @@index([ownerId])
+  @@index([courseId])
+}
+
+model Student {
+  id         String   @id @default(cuid())
+  offeringId String
+  regNo      String
+  name       String
+  arrears    Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  offering        CourseOffering   @relation(fields: [offeringId], references: [id])
+  marks           Mark[]
+  examRows        ExamStudent[]
+  see             SeeResult?
+  surveyResponses SurveyResponse[]
+
+  @@unique([offeringId, regNo])
+}
+
+model CO {
+  id         String   @id @default(cuid())
+  offeringId String
+  code       String // "CO1"
+  text       String
+  kLevel     String?
+  order      Int
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  offering      CourseOffering   @relation(fields: [offeringId], references: [id])
+  maps          COPOMap[]
+  options       QuestionOption[]
+  surveyEntries SurveyEntry[]
+
+  @@unique([offeringId, code])
+}
+
+model COPOMap {
+  id        String   @id @default(cuid())
+  coId      String
+  poId      String
+  level     Int? // 1..3, null = "-"
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  co CO @relation(fields: [coId], references: [id], onDelete: Cascade)
+  po PO @relation(fields: [poId], references: [id])
+
+  @@unique([coId, poId])
+}
+
+model Exam {
+  id         String    @id @default(cuid())
+  offeringId String
+  type       ExamType
+  conducted  Boolean   @default(true)
+  entryMode  EntryMode @default(QUESTION_WISE)
+  date       DateTime?
+  maxMarks   Float     @default(100)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  offering  CourseOffering @relation(fields: [offeringId], references: [id])
+  questions Question[]
+  marks     Mark[]
+  students  ExamStudent[]
+
+  @@unique([offeringId, type])
+}
+
+model Question {
+  id        String   @id @default(cuid())
+  examId    String
+  number    Int // 1..25
+  part      String // "A1", "A3", "B"
+  maxMarks  Float
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  exam    Exam             @relation(fields: [examId], references: [id])
+  options QuestionOption[]
+
+  @@unique([examId, number])
+}
+
+model QuestionOption {
+  id         String   @id @default(cuid())
+  questionId String
+  label      String // "-", "a", "b"
+  coId       String?
+  unit       String?
+  area       String?
+  kl         String?
+  complexity String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  question Question  @relation(fields: [questionId], references: [id])
+  co       CO?       @relation(fields: [coId], references: [id])
+  subParts SubPart[]
+
+  @@unique([questionId, label])
+}
+
+model SubPart {
+  id        String   @id @default(cuid())
+  optionId  String
+  label     String // "1", "2", ...
+  maxMarks  Float
+  order     Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  option QuestionOption @relation(fields: [optionId], references: [id])
+  marks  Mark[]
+
+  @@unique([optionId, label])
+}
+
+model Mark {
+  id        String   @id @default(cuid())
+  examId    String
+  studentId String
+  subPartId String
+  value     Float?
+  updatedBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  exam    Exam    @relation(fields: [examId], references: [id])
+  student Student @relation(fields: [studentId], references: [id])
+  subPart SubPart @relation(fields: [subPartId], references: [id])
+
+  @@unique([studentId, subPartId])
+  @@index([examId])
+}
+
+model ExamStudent {
+  id                String   @id @default(cuid())
+  examId            String
+  studentId         String
+  absent            Boolean  @default(false)
+  totalMarks        Float? // TOTAL_ONLY mode
+  improvementRetest Float?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  exam    Exam    @relation(fields: [examId], references: [id])
+  student Student @relation(fields: [studentId], references: [id])
+
+  @@unique([examId, studentId])
+}
+
+model SurveyEntry {
+  id            String       @id @default(cuid())
+  offeringId    String
+  coId          String
+  slot          Int // 1 or 2
+  text          String       @default("")
+  source        SurveySource @default(ONLINE)
+  cVeryHigh     Int          @default(0)
+  cHigh         Int          @default(0)
+  cAverage      Int          @default(0)
+  cBelowAverage Int          @default(0)
+  cLow          Int          @default(0)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  offering CourseOffering @relation(fields: [offeringId], references: [id])
+  co       CO             @relation(fields: [coId], references: [id])
+
+  @@unique([offeringId, coId, slot])
+}
+
+model SurveyLink {
+  id         String       @id @default(cuid())
+  offeringId String       @unique
+  token      String       @unique // random, 128-bit
+  status     SurveyStatus @default(DRAFT)
+  opensAt    DateTime?
+  closesAt   DateTime?
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  offering CourseOffering @relation(fields: [offeringId], references: [id])
+}
+
+model SurveyResponse {
+  id          String   @id @default(cuid())
+  offeringId  String
+  studentId   String
+  submittedAt DateTime @default(now())
+  ratings     Json // one value 1..5 per survey question
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  offering CourseOffering @relation(fields: [offeringId], references: [id])
+  student  Student        @relation(fields: [studentId], references: [id])
+
+  @@unique([offeringId, studentId])
+}
+
+model SeeResult {
+  id         String   @id @default(cuid())
+  studentId  String   @unique
+  grade      String
+  totalMarks Float?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  student Student @relation(fields: [studentId], references: [id])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  action    String
+  entity    String
+  entityId  String?
+  detail    Json?
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([entity, entityId])
+}

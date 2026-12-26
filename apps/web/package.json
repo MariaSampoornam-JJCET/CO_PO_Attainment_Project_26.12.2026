@@ -1,0 +1,16 @@
+{
+  "name": "@copo/web",
+  "private": true,
+  "scripts": {
+    "dev": "dotenv -e ../../.env.local -e ../../.env -- next dev",
+    "build": "dotenv -e ../../.env.local -e ../../.env -- next build",
+    "start": "dotenv -e ../../.env.local -e ../../.env -- next start"
+  },
+  "dependencies": {
+    "jose": "^6.3.1",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  }
+}

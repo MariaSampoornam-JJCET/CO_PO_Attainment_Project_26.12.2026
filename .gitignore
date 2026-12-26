@@ -21,3 +21,10 @@ Thumbs.db
 # logs
 *.log
 npm-debug.log*
+.neon
+
+# generated
+packages/db/generated/
+next-env.d.ts
+.claude/
+*.tsbuildinfo
