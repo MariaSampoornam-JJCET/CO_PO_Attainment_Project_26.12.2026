@@ -4,3 +4,4 @@ export * from "./cos";
 export * from "./marks";
 export * from "./paper";
 export * from "./grades";
+export * from "./learners";

@@ -79,6 +79,7 @@ export default async function LearnersPage({ params, searchParams }: { params: P
       <section className="card">
         <h2 className="text-base font-semibold">Slow and fast learner analysis</h2>
         <p className="mt-1 text-sm text-slate-600">Fast learner: {d.t.learner.fast}% and above, below that slow. Performance: above {d.t.learner.bright}% Bright, {d.t.learner.weak}% to {d.t.learner.bright}% Average, below {d.t.learner.weak}% Weak. These limits can be changed in <Link className="text-indigo-700 underline" href={`/courses/${offeringId}/setup`}>course setup</Link>. A retest mark replaces the original mark here.</p>
+        <p className="mt-3"><a className="btn-light" href={`/courses/${offeringId}/learners/export`}>Download course file (Excel)</a> <span className="ml-2 text-xs text-slate-500">Analysis, slow and fast lists, summary, university result, mark distribution and overall sheets, with the college logo and signature block.</span></p>
         <nav aria-label="Learner analysis tabs" className="mt-3 flex flex-wrap gap-2 text-sm">
           {TABS.map((t) => <Link key={t.key} href={tabLink(t.key)} className={`rounded-full border px-3 py-1 ${tab === t.key ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-300 bg-white hover:bg-slate-100"}`}>{t.label}</Link>)}
         </nav>
