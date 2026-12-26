@@ -14,10 +14,10 @@ Milestone 1 = **CO-PO attainment calculation** + **slow/fast learner analysis**,
 | Accounts | Email + password login. One admin (HOD) per department creates faculty accounts. |
 | Courses | Course setup with department, subject, regulation, year/sem, section, academic year. Student list (upload or type). |
 | CO-PO matrix | COs (text + K-level), mapping to POs/PSOs, automatic column averages. All typed or uploaded by the faculty. |
-| Question pattern | Fixed per regulation (R2025 and R2021). Per exam: CO, Unit, Area, KL, Complexity per question or option. Editable sub-divisions on the long (12/13/15-mark) options. |
+| Question pattern | Fixed per regulation (**R2025 only** in this release). Per exam: CO, Unit, Area, KL, Complexity per question or option. Editable sub-divisions on the long (12/13/15-mark) options. |
 | Marks entry | Typing in a grid **and** Excel upload, using a template generated from the pattern. |
 | Internal attainment | Per-student CO marks and %, class-level percentage, level 0–3. |
-| Survey | **Manual entry** of the rating counts per survey question (as in the workbook). The public link and the response collection come in Milestone 2. |
+| Survey | **Public survey link** per course (no login), 2 questions per CO, one response per register number, optional closing date. Results flow into Step 4 automatically. Manual entry of counts stays as a fallback. |
 | University result | Upload or type grades per student. SEE attainment. |
 | Final calculation | CO attainment (internal, survey, direct, SEE, overall), PO-CO computation matrix, PO attainment vs target. |
 | Learner analysis | Slow/fast learner tables and lists per exam, summary chart, mark-range distribution, overall sheet, university result analysis (URA). |
@@ -25,9 +25,13 @@ Milestone 1 = **CO-PO attainment calculation** + **slow/fast learner analysis**,
 | Usability | Guided step flow with a progress bar, validation messages, help text on every page. |
 
 ### Out of scope (Milestone 2 and later)
-Claude agent features (syllabus, mapping suggestion, survey questions, analysis, question-paper upload), the public survey
-link and response collection, history/year comparison pages, the PDF report, hosting and deployment.
-Data already stored in M1 (academic year, offerings, survey counts) must not need to change for those features.
+Claude agent features (syllabus, mapping suggestion, survey question drafts, analysis, question-paper upload), history/year comparison
+pages, the PDF report, the course file (Milestone 3), hosting and deployment.
+Data already stored in M1 (academic year, offerings, survey responses) must not need to change for those features.
+
+### Regulation scope
+Only **R2025** is seeded, built and tested in this release. Regulations stay data-driven, so another one can be added later
+without code changes. The R2021 tables below are kept for reference only and are not built.
 
 ---
 
@@ -75,7 +79,9 @@ The database is PostgreSQL, accessed through Prisma. Field types are indicative.
 | `SubPart` | `optionId`, `label` ("1","2",...), `maxMarks`, `order` | Fixed questions have exactly one sub-part. Sub-parts of an option sum to its maximum. |
 | `Mark` | `examId`, `studentId`, `subPartId`, `value` (decimal, nullable), `updatedBy`, `updatedAt` | Blank = null. |
 | `ExamStudent` | `examId`, `studentId`, `absent` (bool), `totalMarks` (for TOTAL_ONLY), `improvementRetest` (decimal, nullable) | Per-student exam status and total. |
-| `SurveyEntry` | `offeringId`, `coId`, `slot` (1 or 2), `text`, `cVeryHigh`, `cHigh`, `cAverage`, `cBelowAverage`, `cLow` | 2 per CO. Counts typed in M1. |
+| `SurveyEntry` | `offeringId`, `coId`, `slot` (1 or 2), `text`, `cVeryHigh`, `cHigh`, `cAverage`, `cBelowAverage`, `cLow` | 2 questions per CO. The counts are computed from `SurveyResponse` rows, or typed by hand when `source = MANUAL`. |
+| `SurveyLink` | `offeringId` (unique), `token` (random, 128-bit), `status` (DRAFT/OPEN/CLOSED), `opensAt`, `closesAt` | One public link per offering. |
+| `SurveyResponse` | `offeringId`, `studentId`, `submittedAt`, `ratings` (one value 1–5 per question) | Unique per (offering, student). Individual answers are never shown to faculty. |
 | `SeeResult` | `studentId`, `grade`, `totalMarks` (optional) | Unique per student. R2025: the question-wise ESE marks live in the normal `Mark` table (exam type ESE). |
 | `AuditLog` | `userId`, `action`, `entity`, `entityId`, `detail` | Marks changes, uploads, account changes. |
 
@@ -88,6 +94,8 @@ Constraints:
 ---
 
 ## 3. Regulation seed data
+
+> Only R2025 (3.1 first table, 3.2a, 3.3) is built in this release. R2021 material is kept for reference.
 
 ### 3.1 Question pattern per regulation
 
@@ -220,12 +228,20 @@ One tab per exam: **IAT-1, IAT-2, Model**. Each exam has a switch "Conducted" (d
 **e) Per-exam result (shown under the grid)**
 - Table: CO, maximum marks (over the students, shown as min–max because it can vary by option), % of students with CO % ≥ threshold.
 
-### 4.6 Step 4: Course end survey (manual in M1)
-- Table with 2 questions per CO. The question text is editable (default: "Are you able to explain/apply … <CO text>?" left blank for the faculty to fill).
-- For each question, 5 number cells: Very High (5), High (4), Average (3), Below Average (2), Low (1).
-- Computed columns: total samples, percentage, and per CO: CO attainment % and level.
-- Validation: samples are the same for all questions of the course (warning if not).
-- Screen text says "Collecting the survey online comes in the next release" with no dead link.
+### 4.6 Step 4: Course end survey (public link)
+**Faculty side**
+- Table with 2 questions per CO. The question text is editable (the faculty types it; Claude drafts it in Milestone 2).
+- **Survey link panel:** the public link (copy button), status (Draft / Open / Closed), opening and closing date and time. **Open**, **Close** and **Reopen** buttons. A QR code for the link is shown for projecting in class.
+- **Progress:** number of students who responded out of the student list, and the **list of register numbers that have not responded yet** (so the faculty can remind them). Individual answers are never shown.
+- **Results table** (updates as responses arrive): for each question the 5 counts (Very High 5, High 4, Average 3, Below Average 2, Low 1), total samples, percentage, and per CO: CO attainment % and level.
+- Manual fallback: "Enter counts by hand" switches a question to manual counts (as in the workbook), for old courses or paper surveys. A question is either online or manual, never both.
+- Validation: samples are the same for all questions (warning if not).
+
+**Student side (public page, no login, works on a phone)**
+- Page title shows the course code, name and section. The student types the **register number**. The page accepts it only if it is in the course's student list and has not responded yet. It does not show the student's name.
+- Then the 2 questions per CO, each with 5 choices (Very High … Low), all required, then **Submit**.
+- Messages: "Register number not found for this course", "You have already responded", "This survey is closed" or "not open yet", and "Thank you, your response has been recorded".
+- One response per register number. A response cannot be edited after submitting. The faculty can delete a response only if the student asks (audit-logged).
 
 ### 4.7 Step 5: University result
 **Grade method (R2021 always; R2025 by default today):**
@@ -425,9 +441,10 @@ Errors block saving that step's data; warnings never block.
 - **Admin bootstrap:** `npm run create-admin -- --department "Information Technology" --short IT --name "<HOD name>" --email <email>` creates the department and its first admin with a temporary password that must be changed at first login. (Default for open item 5.)
 - **Seed:** regulations R2021 and R2025, their PO rows (codes only until the texts arrive), R2021/R2025 grade table.
 - **Security:** HTTPS only in production; CSRF protection; parameterised queries (Prisma); upload size limit 5 MB, `.xlsx`/`.csv` only, parsed server-side and never executed; rate-limited login; audit log on marks, uploads and account changes.
+- **Public survey page:** the link token is random and unguessable; the page and its submit endpoint are rate-limited per IP address and per register number (for example 20 requests per minute); a closed or draft link answers with the same "not available" page; no student name or other personal data is returned by the public endpoints; input is validated on the server (register number format, 5 allowed values).
 - **Privacy:** student register numbers and names are personal data. They are stored only in the app database. No student data leaves the system in Milestone 1 (the Claude agent arrives in M2).
 - **Performance:** a course has about 60–70 students and 25 questions per exam. The marks grid must stay responsive (virtualised only if needed). A full recalculation and export must finish in under 3 seconds.
-- **Browsers:** current Chrome, Edge, Firefox. Usable on a laptop screen (1366 × 768). Mobile layout is not required in M1.
+- **Browsers:** current Chrome, Edge, Firefox. Usable on a laptop screen (1366 × 768). The faculty screens need no mobile layout. **The public survey page must work well on phones** (students use phones), at 360 px width.
 - **Backups:** daily database backup (configured at deployment).
 
 ---
@@ -466,7 +483,8 @@ Input the workbook's **stage values**, and check the engine reproduces the later
 
 Known workbook problems, to be recorded in the test file and **not** reproduced:
 - The workbook's internal value (1.7576) is an average of student levels. The app uses the class percentage method (5.1), so this input is used only to test the downstream formulas.
-- The workbook's SEE average (2.5357) does not match its own 62 student grades, which average **2.2903** (4 O, 10 A+, 18 A, 22 B+, 2 B, 6 U). The SEE function test uses the real grades and expects 2.2903.
+- The workbook's SEE average (2.5357) does not match its own 62 student grades, which average **2.2903** (4 O, 10 A+, 18 A, 22 B+, 2 B, 6 U). The engine keeps a grade-average function for future regulations, and its unit test uses the real grades and expects 2.2903. It is not exposed in R2025.
+- The golden test calls the engine directly with the workbook's numbers, so it does not need R2021 to be seeded.
 - Step 1 and Step 5 hold different CO-PO matrices. The golden test uses the Step 5 matrix (it is the one the later stages were computed from).
 
 ### 10.3 Learner analysis test
@@ -486,8 +504,10 @@ Load the OOP course file's IAT-1 sheet (60 students): expected Performance count
 | A9 | Student with marks in both 21(a) and 21(b) | Red error; blocks "step complete" |
 | A10 | Mark one student Absent, then untick and enter retest marks | CO % uses the retest marks |
 | A11 | Switch IAT-1 to "not conducted" | IAT-1 ignored in CO attainment and shown as "Not conducted" in learner analysis |
-| A12 | Enter survey counts as in the workbook | CO % and level match the workbook (88.87, 3) |
-| A13 | Upload 62 grades from the CS3551 sheet | SEE = 2.2903 |
+| A12 | Enter survey counts by hand as in the workbook | CO % and level match the workbook (88.87, 3) |
+| A12a | Open the survey link on a phone, answer as 3 students, submit; one student tries twice; an unknown register number | Counts update; the second attempt and the unknown number are refused with the right message |
+| A12b | Close the survey, then open the link again | "This survey is closed"; results stay |
+| A13 | Upload 62 R2025 grades (for example 40 at B or above) | Class % 64.5 and level 3 are shown, with the grade distribution |
 | A14 | Open Step 7 | PO values and Attained flags are consistent with the engine tests |
 | A15 | Remove survey data | Results marked Provisional |
 | A16 | Learner Analysis: change Fast threshold from 50 to 60 | Tables and counts update immediately |
@@ -505,7 +525,7 @@ Load the OOP course file's IAT-1 sheet (60 students): expected Performance count
 | 2 | Courses, student list upload, CO and matrix screens | A4–A5 |
 | 3 | Engine: internal, survey, direct, PO (with tests 10.1 and 10.2) | Unit tests green |
 | 4 | Question pattern editor, marks grid, Excel template/upload, absent and either/or rules | A6–A11 |
-| 5 | Survey entry, university grades, CO attainment and PO attainment screens | A12–A15 |
+| 5 | Survey (public link and results), university grades, CO attainment and PO attainment screens | A12–A15 |
 | 6 | Learner analysis, print lists, charts | A16–A17, test 10.3 |
 | 7 | Excel exports, stepper and help text, polish | A18–A19 |
 
@@ -516,6 +536,9 @@ Load the OOP course file's IAT-1 sheet (60 students): expected Performance count
 ### Decided
 | Topic | Decision |
 |---|---|
+| **Regulation scope** | **R2025 only** from now on. R2021 is not built; regulations remain data. |
+| **Survey** | The **public link is part of Milestone 1** (section 4.6). |
+| R2025 grade cut | Grade **B or above** counts as "scored 60% or more" (assumed; no objection raised). |
 | Rounding | Full precision internally, 2 decimals on screen. |
 | University slow/fast | Slow = failed grade, Fast = passed. |
 | Incomplete data | Missing survey or university results show a "Provisional" badge until entered. |
@@ -535,6 +558,6 @@ Load the OOP course file's IAT-1 sheet (60 students): expected Performance count
 | Assignment audience | Fast learners (50 and above) from the exam list. |
 
 ### Open (to confirm; none blocks the start of stage 1)
-1. **R2025 grade method, my reading.** You said the grade attainment should follow the CO-PO attainment criteria. I read that as: a student "scored 60% or more" when the grade is **B or above** (B is 61–65, C+ is 56–60). The share of such students gives the level (60% → 3, 50% → 2, 45% → 1, else 0), the same for every CO. Please confirm the cut grade (B or above).
-2. **R2021 courses.** Should the same criteria also apply to R2021 courses (cut grade B+, since B+ starts at 61)? Or does R2021 keep the old grade average (3, 3, 3, 2, 1, 0 values) from your CS3551 workbook? I kept the old method for R2021 so that your workbook still matches.
+1. **Survey privacy.** I store the register number with each response only to stop duplicates and to list who has not responded. Faculty see totals only, never an individual student's answers. Is that the right level of anonymity?
+2. **Survey closing.** Should the link close automatically at a date and time chosen by the faculty (as specced), or only when the faculty closes it?
 3. **Assignment audience wording.** You said "fast learner after 81, or above 50". I used **50 and above** (the Fast Learner definition) and ignored 81. Confirm?

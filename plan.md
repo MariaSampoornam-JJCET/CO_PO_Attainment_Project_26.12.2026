@@ -193,7 +193,7 @@ hand, since the checklist requires handwriting), draft the lesson plan, quiz MCQ
 - **R2021:** PO1–PO12 + PSO1–PSO3, the grade table from the workbook.
 - **R2025:** 11 POs. **This is the main regulation going forward**, with the strict question pattern in 4.1. The PO and PSO texts are taken
   from the CS25C07 course handout. R2025 also has a **CO target = 80% of the CO's average mapping value**. PSOs belong to a department (IT has 3).
-- **R2021:** supported with its own pattern, 12 POs and the grade table above, so old courses like CS3551 can still be loaded.
+- **R2021:** **not built** (decision: R2025 only from now on). Regulations stay data, so one can be added later. The CS3551 workbook is used only as an engine test.
 
 ## 6. Claude agent features
 
@@ -326,9 +326,9 @@ Tick each item during review.
 
 ## 11a. Release order
 
-1. **Milestone 1:** the slow/fast learner analysis (section 4a) **and** the CO-PO attainment calculation (sections 3–4), built together on the shared
-   foundation: accounts, courses, student list, question pattern and marks entry.
-2. **Milestone 2:** the Claude agent features (R19–R22, R28), the survey link, history and the PDF report.
+1. **Milestone 1:** the slow/fast learner analysis (section 4a) **and** the CO-PO attainment calculation (sections 3–4), including the **public survey link**, built together on the shared
+   foundation: accounts, courses, student list, question pattern and marks entry. **R2025 only.**
+2. **Milestone 2:** the Claude agent features (R19–R22, R28), history and the PDF report. (The public survey link moved into Milestone 1.)
 3. **Milestone 3:** course file preparation (section 4b): checklist, generated pages, impact analysis, CO recommendations, assignments,
    quizzes, project marks, shared calendars, HOD final review, and the course file package.
 4. Deployment: after the milestones, hosting decided then.
