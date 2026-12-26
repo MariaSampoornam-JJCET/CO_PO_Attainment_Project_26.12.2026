@@ -12,7 +12,7 @@ export async function learnerData(offeringId: string) {
     where: { id: offeringId },
     include: {
       owner: { select: { name: true, designation: true } },
-      course: { include: { department: { select: { shortName: true, hodName: true } }, regulation: { include: { grades: { orderBy: { order: "asc" } } } } } },
+      course: { include: { department: { select: { name: true, shortName: true, hodName: true } }, regulation: { include: { grades: { orderBy: { order: "asc" } } } } } },
       exams: { where: { conducted: true }, include: { questions: { include: { options: { include: { subParts: { select: { id: true, maxMarks: true } } } } } } } },
     },
   });
@@ -81,3 +81,24 @@ export async function learnerData(offeringId: string) {
   };
 }
 export type LearnerData = Awaited<ReturnType<typeof learnerData>>;
+
+export const ASSIGNMENT_MAX = 10;
+export const ASSIGNMENT_EXAM: Record<number, (typeof EXAM_TYPES)[number]> = { 1: "IAT1", 2: "IAT2" };
+
+/** Students of a learner meeting. A student counts by the mark in the test itself (before any retest), so the list stays the same after the retest. */
+export function meetingList(d: LearnerData, exam: string, kind: "slow" | "fast") {
+  const want = kind === "slow" ? "Slow Learner" : "Fast Learner";
+  return (d.exams[exam]?.students ?? []).filter((s) => s.row.before.category === want);
+}
+
+/** Assignment audience: the fast learners of the matching test. If that test has no data yet, every student is listed. */
+export function assignmentAudience(d: LearnerData, no: number) {
+  const ex = d.exams[ASSIGNMENT_EXAM[no]];
+  if (!ex) return { basis: "all" as const, students: d.students.map((s) => ({ studentId: s.id, regNo: s.regNo, name: s.name })) };
+  return { basis: ASSIGNMENT_EXAM[no], students: ex.students.filter((s) => s.row.before.category === "Fast Learner").map((s) => ({ studentId: s.studentId, regNo: s.regNo, name: s.name })) };
+}
+
+export function docHeader(d: LearnerData) {
+  const c = d.off.course;
+  return { dept: /^department/i.test(c.department.name) ? c.department.name : `Department of ${c.department.name}`, courseCode: c.code, courseName: c.name, yearSem: d.off.yearSem, section: d.off.section, academicYear: d.off.academicYear, semType: d.off.semesterType, faculty: d.signature.faculty, hod: d.signature.hod };
+}
