@@ -13,6 +13,7 @@ export default async function AttainmentPage({ params }: { params: Promise<{ off
     return <section className="card"><p className="text-sm">Add the COs first in <Link className="text-indigo-700 underline" href={`/courses/${offeringId}/cos`}>step 2</Link>.</p></section>;
 
   const reasons = [...new Set(a.rows.flatMap((r) => r.reasons))];
+  const empty = a.emptyExams.length > 0;
   const line = (label: string, key: "internal" | "survey" | "directInternal" | "see" | "overall", digits: number, strong = false) => (
     <tr className={strong ? "bg-indigo-50 font-semibold" : ""}>
       <th scope="row" className="whitespace-nowrap px-3 py-2 text-left font-medium">{label}</th>
@@ -26,8 +27,14 @@ export default async function AttainmentPage({ params }: { params: Promise<{ off
       <section className="card">
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="text-base font-semibold">CO attainment</h2>
-          {reasons.length > 0 && <span className="rounded-full bg-amber-100 px-3 py-0.5 text-xs font-medium text-amber-900">Provisional</span>}
+          {(reasons.length > 0 || empty) && <span className="rounded-full bg-amber-100 px-3 py-0.5 text-xs font-medium text-amber-900">Provisional</span>}
         </div>
+        {empty && (
+          <p role="status" className="mt-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            No marks entered yet for: <strong>{a.emptyExams.join(", ")}</strong>. These figures use the other exams only and will change when you enter the marks in{" "}
+            <Link className="underline" href={`/courses/${offeringId}/internal?exam=${a.emptyExams[0] === "Model" ? "MODEL" : a.emptyExams[0] === "IAT-1" ? "IAT1" : "IAT2"}`}>step 3</Link>.
+          </p>
+        )}
         {reasons.length > 0 && <p className="mt-1 text-sm text-amber-800">Not final yet: {reasons.join("; ").toLowerCase()}.</p>}
         <div className="mt-3 overflow-x-auto">
           <table className="w-full text-sm">

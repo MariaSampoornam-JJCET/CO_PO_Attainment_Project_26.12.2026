@@ -30,6 +30,7 @@ export function Stepper({ offeringId, done }: { offeringId: string; done: Record
           </Link>
         );
       })}
+      <Link href={`/courses/${offeringId}/learners`} className={`rounded-full border px-3 py-1 ${path.endsWith("/learners") ? "border-indigo-600 bg-indigo-600 text-white" : "border-indigo-300 bg-indigo-50 text-indigo-800 hover:bg-indigo-100"}`}>Learner analysis</Link>
     </nav>
   );
 }

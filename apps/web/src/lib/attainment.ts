@@ -105,6 +105,8 @@ export async function courseAttainment(offeringId: string) {
     off, reg, t, columns, rows, po, matrix, seeResult, seeCount: see.length, studentCount: students.length,
     internalStudents: internal.includedStudents.length, issues: internal.issues.length,
     examCount: off.exams.length, responses: responses.length,
+    // Conducted exams where nobody has marks yet: the figures use the other exams only.
+    emptyExams: off.exams.filter((e) => !marks.some((m) => m.examId === e.id && m.value !== null)).map((e) => ({ IAT1: "IAT-1", IAT2: "IAT-2", MODEL: "Model" } as Record<string, string>)[e.type] ?? e.type),
     hasCoTarget: !!reg.coTargetPct, seeWeight: off.seeWeight,
   };
 }
