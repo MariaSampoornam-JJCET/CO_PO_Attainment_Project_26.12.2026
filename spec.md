@@ -538,6 +538,9 @@ Load the OOP course file's IAT-1 sheet (60 students): expected Performance count
 |---|---|
 | **Regulation scope** | **R2025 only** from now on. R2021 is not built; regulations remain data. |
 | **Survey** | The **public link is part of Milestone 1** (section 4.6). |
+| Survey privacy | The register number is stored with each response only to stop duplicates and to list who has not responded. Faculty never see individual answers. |
+| Survey closing | The faculty sets an automatic closing date and time (the faculty can also close it by hand). |
+| Assignment audience | Fast learners (50 and above) identified after AT-1. The source exam can be changed, and students ticked or unticked, by the faculty. ("81" in your earlier message was "AT-1".) |
 | R2025 grade cut | Grade **B or above** counts as "scored 60% or more" (assumed; no objection raised). |
 | Rounding | Full precision internally, 2 decimals on screen. |
 | University slow/fast | Slow = failed grade, Fast = passed. |
@@ -558,6 +561,4 @@ Load the OOP course file's IAT-1 sheet (60 students): expected Performance count
 | Assignment audience | Fast learners (50 and above) from the exam list. |
 
 ### Open (to confirm; none blocks the start of stage 1)
-1. **Survey privacy.** I store the register number with each response only to stop duplicates and to list who has not responded. Faculty see totals only, never an individual student's answers. Is that the right level of anonymity?
-2. **Survey closing.** Should the link close automatically at a date and time chosen by the faculty (as specced), or only when the faculty closes it?
-3. **Assignment audience wording.** You said "fast learner after 81, or above 50". I used **50 and above** (the Fast Learner definition) and ignored 81. Confirm?
+None at the moment.

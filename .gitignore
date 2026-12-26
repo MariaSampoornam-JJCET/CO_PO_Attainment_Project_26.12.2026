@@ -1,0 +1,23 @@
+# dependencies
+node_modules/
+
+# secrets: never commit
+.env
+.env.*
+!.env.example
+
+# build output
+.next/
+out/
+dist/
+coverage/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# logs
+*.log
+npm-debug.log*
