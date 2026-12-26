@@ -35,7 +35,7 @@ describe("2-3. either/or option rule and per-student CO maximum", () => {
     expect(r.studentPct.s1.CO2).toBeCloseTo((10 / 12) * 100);
   });
   it("both options filled -> issue, neither -> option (a) with 0", () => {
-    expect(chooseOption(q[1], { "21a1": 1, "21b1": 2 }).issue).toBe("BOTH_OPTIONS");
+    expect(chooseOption(q[1], { "21a1": 1, "21b1": 2 }).issue).toBe("BOTH_OPTIONS"); // marks above 0 in both
     const none = chooseOption(q[1], { a1: 5 });
     expect(none.issue).toBe("NO_OPTION");
     expect(none.option.key).toBe("a");
@@ -43,8 +43,13 @@ describe("2-3. either/or option rule and per-student CO maximum", () => {
     expect(r.studentPct.s1.CO2).toBe(0); // option (a) counted with 0
     expect(r.issues).toHaveLength(1);
   });
-  it("an explicit 0 counts as a mark", () => {
+  it("an explicit 0 is an answer only when it is the only entry", () => {
     expect(chooseOption(q[1], { "21b1": 0 }).option.key).toBe("b");
+    expect(chooseOption(q[1], { "21a1": 0, "21a2": 0, "21b1": 0 })).toEqual({ option: q[1].options[0] }); // 0 in both: no error
+  });
+  it("zeros typed in the option that was not answered are not a conflict", () => {
+    expect(chooseOption(q[1], { "21a1": 0, "21a2": 0, "21b1": 7 })).toEqual({ option: q[1].options[1] });
+    expect(chooseOption(q[1], { "21a1": 3, "21a2": 0, "21b1": 0 })).toEqual({ option: q[1].options[0] });
   });
 });
 

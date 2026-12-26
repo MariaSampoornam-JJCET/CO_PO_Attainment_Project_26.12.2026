@@ -64,7 +64,8 @@ export async function stepProgress(offeringId: string) {
     const optOf = new Map<string, string>();
     e.questions.forEach((q) => q.options.forEach((o) => o.subParts.forEach((s) => optOf.set(s.id, `${q.id}${o.label}`))));
     const seen = new Map<string, Set<string>>();
-    for (const m of withMarks) { const k = `${m.studentId}:${[...e.questions].find((q) => q.options.some((o) => o.subParts.some((s) => s.id === m.subPartId)))?.id}`; const set = seen.get(k) ?? new Set(); set.add(optOf.get(m.subPartId) ?? ""); seen.set(k, set); }
+    // Zeros typed in the unanswered option are not a conflict, only marks above 0 in both options are.
+    for (const m of withMarks.filter((x) => (x.value as number) > 0)) { const k = `${m.studentId}:${[...e.questions].find((q) => q.options.some((o) => o.subParts.some((s) => s.id === m.subPartId)))?.id}`; const set = seen.get(k) ?? new Set(); set.add(optOf.get(m.subPartId) ?? ""); seen.set(k, set); }
     if (![...seen.values()].some((v) => v.size > 1)) internalDone = true;
   }
   return { students, cos, mapped, setup: students > 0, cosDone: cos > 0 && mapped > 0, internalDone };

@@ -216,7 +216,7 @@ One tab per exam: **IAT-1, IAT-2, Model**. Each exam has a switch "Conducted" (d
 - Grid: one row per student, columns grouped as Part A (1), Part A (3), then Part B questions 21–25 with the sub-parts of option (a) and (b) shown side by side. A header row shows the max marks and CO of each column. A right-hand column shows the live **Total**.
 - The faculty types the marks. Tab/Enter moves to the next cell. Paste from Excel into a block of cells works.
 - **Absent** checkbox per student. An absent student's cells are disabled and shown as "AB". The faculty enters the retest marks later by unticking Absent (the retest marks are simply that exam's marks).
-- **Either/or rule:** the student attempted the option that has marks. If marks exist in both options, the row shows a red error ("Q21: marks in both (a) and (b), keep only the one evaluated"). If neither has marks, option (a) is used with 0 and the row shows an amber warning.
+- **Either/or rule:** the student attempted the option that has marks above 0 (faculty often type 0 in the option the student did not answer, and that is not an error). If marks above 0 exist in both options, the row shows a red error ("Q21: marks in both (a) and (b), keep only the one evaluated"). If neither has marks, option (a) is used with 0 and the row shows an amber warning.
 - Cell validation: number from 0 to the sub-part maximum, in steps of 0.5. A blank cell in an attempted question counts as 0 and adds to the row's "blank" warning counter.
 - Row status icons: ok, warning (blank cells / no option chosen), error (both options).
 - Autosave on every change. A "Saved" indicator is shown. Saved changes are recorded in the audit log.

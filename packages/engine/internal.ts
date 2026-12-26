@@ -43,12 +43,21 @@ export type InternalResult = {
 
 const hasMark = (v: number | null | undefined): v is number => typeof v === "number" && Number.isFinite(v);
 
-/** Picks the option a student attempted (spec 4.5c). Returns the option and an issue kind, if any. */
+/**
+ * Picks the option a student attempted (spec 4.5c).
+ * Faculty often type 0 in the option the student did not answer, so a zero never counts as "answered" when the
+ * other option has marks above 0. Both options with marks above 0 is a real conflict.
+ */
 export function chooseOption(q: Question, marks: ExamStudent["marks"]): { option: Option; issue?: Issue["kind"] } {
   if (q.options.length === 1) return { option: q.options[0] };
-  const withMarks = q.options.filter((o) => o.items.some((i) => hasMark(marks[i.id])));
-  if (withMarks.length === 1) return { option: withMarks[0] };
-  if (withMarks.length > 1) return { option: q.options[0], issue: "BOTH_OPTIONS" };
+  const entered = (o: Option) => o.items.some((i) => hasMark(marks[i.id]));
+  const positive = (o: Option) => o.items.some((i) => (marks[i.id] ?? 0) > 0);
+  const pos = q.options.filter(positive);
+  if (pos.length === 1) return { option: pos[0] };
+  if (pos.length > 1) return { option: pos[0], issue: "BOTH_OPTIONS" };
+  const typed = q.options.filter(entered); // only zeros so far
+  if (typed.length === 1) return { option: typed[0] };
+  if (typed.length > 1) return { option: q.options[0] }; // 0 in both: scored nothing, count it on option (a)
   return { option: q.options[0], issue: "NO_OPTION" };
 }
 
