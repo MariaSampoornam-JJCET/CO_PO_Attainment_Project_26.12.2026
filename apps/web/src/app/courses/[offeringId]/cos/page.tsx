@@ -25,7 +25,7 @@ export default async function CosPage({ params }: { params: Promise<{ offeringId
         </p>
         {!hasPso && <p className="mt-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">No PSOs have been added for this department yet. Ask your HOD to add them. Only PO columns are shown for now.</p>}
       </div>
-      <CoMatrix offeringId={offeringId} canEdit={canEdit} columns={columns.map((c) => ({ code: c.code, title: c.title }))} initial={initial} />
+      <CoMatrix offeringId={offeringId} canEdit={canEdit} columns={columns.map((c) => ({ code: c.code, title: c.title }))} initial={initial} aiEnabled={Boolean(process.env.ANTHROPIC_API_KEY)} />
     </div>
   );
 }

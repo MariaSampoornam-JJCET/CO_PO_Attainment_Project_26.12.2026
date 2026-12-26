@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { suggestMappingByRules } from "@copo/engine";
 import { parseCoUpload, saveCos, suggestCoMapping, type CoInput, type CoSaveState } from "@/app/actions/cos";
 
 type Col = { code: string; title: string };
@@ -12,7 +13,7 @@ const K_LEVELS = Object.keys(K_NAMES);
 
 const toRows = (initial: CoInput[]): Row[] => (initial.length ? initial : [{ code: "CO1", text: "", kLevel: "", map: {} }]).map((c, i) => ({ ...c, key: c.id ?? `new${i}` }));
 
-export function CoMatrix({ offeringId, canEdit, columns, initial }: { offeringId: string; canEdit: boolean; columns: Col[]; initial: CoInput[] }) {
+export function CoMatrix({ offeringId, canEdit, columns, initial, aiEnabled = false }: { offeringId: string; canEdit: boolean; columns: Col[]; initial: CoInput[]; aiEnabled?: boolean }) {
   const router = useRouter();
   const sig = JSON.stringify(initial);
   const [rows, setRows] = useState<Row[]>(() => toRows(initial));
@@ -42,17 +43,27 @@ export function CoMatrix({ offeringId, canEdit, columns, initial }: { offeringId
   const unmapped = rows.filter((r) => !Object.values(r.map).some((x) => typeof x === "number")).map((r) => r.code);
 
   const anyMapped = rows.some((r) => Object.values(r.map).some((x) => typeof x === "number"));
+  const showDraft = (mappings: { co: string; po: string; level: number; reason: string }[]) => {
+    const byCo = new Map<string, Record<string, number | null>>();
+    for (const m of mappings) byCo.set(m.co, { ...(byCo.get(m.co) ?? {}), [m.po]: m.level });
+    setRows((rs) => rs.map((r) => ({ ...r, map: byCo.get(r.code.trim().toUpperCase()) ?? {} })));
+    setReasons(mappings);
+    setSaved(undefined);
+  };
+  const confirmOverwrite = () => !anyMapped || window.confirm("The draft will replace the mapping now in the table (nothing is saved until you press Save). Continue?");
   const suggest = () => {
-    if (anyMapped && !window.confirm("The AI draft will replace the mapping now in the table (nothing is saved until you press Save). Continue?")) return;
+    if (rows.some((r) => !r.text.trim())) { setSuggestError("Type the text of every CO first."); return; }
+    if (!confirmOverwrite()) return;
+    setSuggestError(undefined);
+    showDraft(suggestMappingByRules(rows.map((r) => ({ code: r.code.trim().toUpperCase(), text: r.text, kLevel: r.kLevel })), columns.map((c) => c.code)));
+  };
+  const suggestAi = () => {
+    if (!confirmOverwrite()) return;
     setSuggestError(undefined);
     startSuggest(async () => {
       const res = await suggestCoMapping(offeringId, rows.map((r) => ({ code: r.code, text: r.text, kLevel: r.kLevel })));
       if (res.error || !res.mappings) { setSuggestError(res.error ?? "No suggestion was returned."); return; }
-      const byCo = new Map<string, Record<string, number | null>>();
-      for (const m of res.mappings) byCo.set(m.co, { ...(byCo.get(m.co) ?? {}), [m.po]: m.level });
-      setRows((rs) => rs.map((r) => ({ ...r, map: byCo.get(r.code.trim().toUpperCase()) ?? {} })));
-      setReasons(res.mappings);
-      setSaved(undefined);
+      showDraft(res.mappings);
     });
   };
 
@@ -119,14 +130,15 @@ export function CoMatrix({ offeringId, canEdit, columns, initial }: { offeringId
       {canEdit && (
         <div className="card space-y-2">
           <div className="flex flex-wrap items-center gap-3">
-            <button className="btn-light" disabled={suggesting || pending} onClick={suggest}>{suggesting ? "Drafting the mapping…" : "Suggest mapping from my COs"}</button>
-            <span className="text-sm text-slate-600">Fills the grid above from your CO text. It is only a draft: check every cell, change what you disagree with, then press Save.</span>
+            <button className="btn-light" disabled={suggesting || pending} onClick={suggest}>Suggest mapping from my COs</button>
+            {aiEnabled && <button className="btn-light" disabled={suggesting || pending} onClick={suggestAi}>{suggesting ? "Asking the AI…" : "Improve with AI"}</button>}
+            <span className="text-sm text-slate-600">Fills the grid above from your CO words and K-levels. It is only a draft: check every cell, change what you disagree with, then press Save.</span>
           </div>
           {suggestError && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{suggestError}</p>}
-          {reasons && reasons.length === 0 && <p role="status" className="text-sm text-slate-600">The AI found no clear link for these COs. Fill the grid by hand.</p>}
+          {reasons && reasons.length === 0 && <p role="status" className="text-sm text-slate-600">No clear link was found for these COs. Fill the grid by hand.</p>}
           {reasons && reasons.length > 0 && (
             <details open className="text-sm">
-              <summary className="cursor-pointer font-semibold">Why the AI suggested these ({reasons.length}) - draft, not saved yet</summary>
+              <summary className="cursor-pointer font-semibold">Why these were suggested ({reasons.length}) - draft, not saved yet</summary>
               <ul className="mt-2 list-disc space-y-0.5 pl-5 text-slate-700">
                 {reasons.map((m, i) => <li key={i}><strong>{m.co} → {m.po} ({m.level})</strong>: {m.reason}</li>)}
               </ul>
