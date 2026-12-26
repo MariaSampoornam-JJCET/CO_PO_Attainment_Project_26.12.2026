@@ -8,6 +8,19 @@ import { MAX_UPLOAD_BYTES, parseMarksFile, parsePaper, type MarksPreview, type P
 import { editableOffering } from "@/lib/offering";
 import { ensureExam, findExam, gridColumns, isExamType, toPattern, type ExamTypeKey } from "@/lib/exam";
 
+/** A server action must never crash the page: a lost database connection becomes a message the faculty can read. */
+function guard<A extends unknown[], R extends { error?: string } | undefined>(fn: (...a: A) => Promise<R>) {
+  return async (...a: A): Promise<R> => {
+    try {
+      return await fn(...a);
+    } catch (e) {
+      if (typeof (e as { digest?: unknown })?.digest === "string" && /^NEXT_/.test((e as { digest: string }).digest)) throw e; // not-found and redirects
+      console.error(e);
+      return { error: "The connection to the database was interrupted. Nothing was lost. Please try again in a moment." } as R;
+    }
+  };
+}
+
 type Msg = { error?: string; ok?: string };
 const refresh = (id: string) => revalidatePath(`/courses/${id}/internal`);
 
@@ -20,9 +33,11 @@ async function ctx(offeringId: string, type: string) {
 
 /** Writes a pattern into an existing exam. Shapes (questions, options, maxima of a question) never change. */
 async function applyPattern(examId: string, offeringId: string, pattern: Pattern): Promise<string | null> {
-  const exam = await prisma.exam.findUnique({ where: { id: examId }, include: { questions: { include: { options: { include: { subParts: true } } } } } });
+  const [exam, cos] = await Promise.all([
+    prisma.exam.findUnique({ where: { id: examId }, include: { questions: { include: { options: { include: { subParts: true } } } } } }),
+    prisma.cO.findMany({ where: { offeringId }, select: { id: true, code: true } }),
+  ]);
   if (!exam) return "The exam was not found.";
-  const cos = await prisma.cO.findMany({ where: { offeringId }, select: { id: true, code: true } });
   const coId = new Map(cos.map((c) => [c.code, c.id]));
   const ops: any[] = [];
 
@@ -65,7 +80,7 @@ async function applyPattern(examId: string, offeringId: string, pattern: Pattern
 
 export type PatternSaveState = Msg & { problems?: string[] };
 
-export async function savePattern(offeringId: string, type: string, pattern: Pattern): Promise<PatternSaveState> {
+async function _savePattern(offeringId: string, type: string, pattern: Pattern): Promise<PatternSaveState> {
   const c = await ctx(offeringId, type);
   if ("error" in c) return { error: c.error };
   const exam = await ensureExam(offeringId, c.type);
@@ -73,12 +88,12 @@ export async function savePattern(offeringId: string, type: string, pattern: Pat
   if (err) return { error: err };
   const cos = await prisma.cO.findMany({ where: { offeringId }, select: { code: true } });
   const problems = validatePattern(pattern, cos.map((x) => x.code)).map((p) => p.message);
-  await prisma.auditLog.create({ data: { userId: c.r.user.id, action: "PATTERN_SAVED", entity: "Exam", entityId: exam.id, detail: { type: c.type, problems: problems.length } } });
+  void prisma.auditLog.create({ data: { userId: c.r.user.id, action: "PATTERN_SAVED", entity: "Exam", entityId: exam.id, detail: { type: c.type, problems: problems.length } } }).catch(() => undefined);
   refresh(offeringId);
   return problems.length ? { ok: "Saved, but the pattern still needs fixing before marks can be entered.", problems } : { ok: "Pattern saved. You can enter marks now." };
 }
 
-export async function copyPattern(offeringId: string, toType: string, fromType: string): Promise<PatternSaveState> {
+async function _copyPattern(offeringId: string, toType: string, fromType: string): Promise<PatternSaveState> {
   const c = await ctx(offeringId, toType);
   if ("error" in c) return { error: c.error };
   if (!isExamType(fromType) || fromType === c.type) return { error: "Choose another exam to copy from." };
@@ -91,7 +106,7 @@ export async function copyPattern(offeringId: string, toType: string, fromType: 
   return { ok: "Pattern copied." };
 }
 
-export async function setExamFlags(offeringId: string, type: string, flags: { conducted?: boolean; entryMode?: "QUESTION_WISE" | "TOTAL_ONLY" }): Promise<Msg> {
+async function _setExamFlags(offeringId: string, type: string, flags: { conducted?: boolean; entryMode?: "QUESTION_WISE" | "TOTAL_ONLY" }): Promise<Msg> {
   const c = await ctx(offeringId, type);
   if ("error" in c) return { error: c.error };
   const exam = await ensureExam(offeringId, c.type);
@@ -107,7 +122,7 @@ export async function setExamFlags(offeringId: string, type: string, flags: { co
 export type MarkCell = { studentId: string; subPartId: string; value: number | null };
 
 /** Autosave of typed marks. Every cell is checked again here. */
-export async function saveMarks(offeringId: string, type: string, cells: MarkCell[]): Promise<Msg> {
+async function _saveMarks(offeringId: string, type: string, cells: MarkCell[]): Promise<Msg> {
   const c = await ctx(offeringId, type);
   if ("error" in c) return { error: c.error };
   if (cells.length === 0) return { ok: "Saved" };
@@ -135,7 +150,7 @@ export async function saveMarks(offeringId: string, type: string, cells: MarkCel
   return { ok: "Saved" };
 }
 
-export async function setAbsent(offeringId: string, type: string, studentId: string, absent: boolean): Promise<Msg> {
+async function _setAbsent(offeringId: string, type: string, studentId: string, absent: boolean): Promise<Msg> {
   const c = await ctx(offeringId, type);
   if ("error" in c) return { error: c.error };
   const exam = await findExam(offeringId, c.type);
@@ -147,7 +162,7 @@ export async function setAbsent(offeringId: string, type: string, studentId: str
 }
 
 /** TOTAL_ONLY exams: one total per student (0 to 100). */
-export async function saveTotal(offeringId: string, type: string, studentId: string, total: number | null): Promise<Msg> {
+async function _saveTotal(offeringId: string, type: string, studentId: string, total: number | null): Promise<Msg> {
   const c = await ctx(offeringId, type);
   if ("error" in c) return { error: c.error };
   if (total !== null && (!Number.isFinite(total) || total < 0 || total > 100)) return { error: "The total must be between 0 and 100." };
@@ -160,7 +175,7 @@ export async function saveTotal(offeringId: string, type: string, studentId: str
 
 export type MarksUploadState = ({ error?: string } & Partial<MarksPreview>) | undefined;
 
-export async function parseMarksUpload(offeringId: string, type: string, _prev: MarksUploadState, form: FormData): Promise<MarksUploadState> {
+async function _parseMarksUpload(offeringId: string, type: string, _prev: MarksUploadState, form: FormData): Promise<MarksUploadState> {
   const c = await ctx(offeringId, type);
   if ("error" in c) return { error: c.error };
   const file = form.get("file");
@@ -177,7 +192,7 @@ export async function parseMarksUpload(offeringId: string, type: string, _prev: 
 }
 
 /** Saves the rows of a checked upload (spec 4.5d: only after the faculty confirms). */
-export async function applyMarksUpload(offeringId: string, type: string, rows: { regNo: string; absent: boolean; cells: Record<string, number | null> }[]): Promise<Msg> {
+async function _applyMarksUpload(offeringId: string, type: string, rows: { regNo: string; absent: boolean; cells: Record<string, number | null> }[]): Promise<Msg> {
   const c = await ctx(offeringId, type);
   if ("error" in c) return { error: c.error };
   const exam = await findExam(offeringId, c.type);
@@ -217,7 +232,7 @@ export async function applyMarksUpload(offeringId: string, type: string, rows: {
 export type PaperUploadState = ({ error?: string } & Partial<PaperPreview>) | undefined;
 
 /** Reads the question-paper table (.docx) and returns it for the pattern. Nothing is saved here. */
-export async function parsePaperUpload(offeringId: string, type: string, _prev: PaperUploadState, form: FormData): Promise<PaperUploadState> {
+async function _parsePaperUpload(offeringId: string, type: string, _prev: PaperUploadState, form: FormData): Promise<PaperUploadState> {
   const c = await ctx(offeringId, type);
   if ("error" in c) return { error: c.error };
   const file = form.get("file");
@@ -230,3 +245,13 @@ export async function parsePaperUpload(offeringId: string, type: string, _prev: 
     return { error: e instanceof Error ? e.message : "The file could not be read." };
   }
 }
+
+export const savePattern = guard(_savePattern);
+export const copyPattern = guard(_copyPattern);
+export const setExamFlags = guard(_setExamFlags);
+export const saveMarks = guard(_saveMarks);
+export const setAbsent = guard(_setAbsent);
+export const saveTotal = guard(_saveTotal);
+export const parseMarksUpload = guard(_parseMarksUpload);
+export const applyMarksUpload = guard(_applyMarksUpload);
+export const parsePaperUpload = guard(_parsePaperUpload);

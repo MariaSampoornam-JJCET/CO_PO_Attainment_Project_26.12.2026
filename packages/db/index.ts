@@ -5,7 +5,7 @@ export * from "./generated/client";
 
 const READS = new Set(["findUnique", "findUniqueOrThrow", "findFirst", "findFirstOrThrow", "findMany", "count", "aggregate", "groupBy"]);
 // Errors that mean "the connection could not be made", so even a write has not run yet.
-const NOT_CONNECTED = /Authentication timed out|ECONNREFUSED|ENOTFOUND|connection timeout|Can't reach database/i;
+const NOT_CONNECTED = /Authentication timed out|ECONNREFUSED|ENOTFOUND|connection timeout|Can't reach database|DatabaseNotReachable|P1001|EAI_AGAIN|ETIMEDOUT/i;
 // Errors that may happen after a query started: safe to repeat only for reads.
 const DROPPED = /Connection terminated|ECONNRESET|server closed the connection|socket hang up/i;
 
@@ -28,7 +28,7 @@ function create() {
       connectionTimeoutMillis: 30_000,
     }),
   });
-  // A sleeping Neon compute often fails the first request or two. Retry those quietly (up to 3 tries).
+  // A sleeping Neon compute often fails the first request or two. Retry those quietly (up to 5 tries, about 10 seconds).
   return base.$extends({
     query: {
       $allOperations: async ({ operation, args, query }) => {
@@ -38,8 +38,8 @@ function create() {
           } catch (e) {
             const msg = describe(e);
             const retryable = NOT_CONNECTED.test(msg) || (DROPPED.test(msg) && READS.has(operation));
-            if (!retryable || attempt >= 2) throw e;
-            await sleep(700 * (attempt + 1));
+            if (!retryable || attempt >= 4) throw e;
+            await sleep(600 * (attempt + 1));
           }
         }
       },
