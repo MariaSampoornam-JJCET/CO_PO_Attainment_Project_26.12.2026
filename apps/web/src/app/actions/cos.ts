@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@copo/db";
 import { MAX_UPLOAD_BYTES, parseCoFile, type CoPreview } from "@copo/excel";
 import { editableOffering, matrixColumns } from "@/lib/offering";
+import { suggestMapping as askClaude, type MappingSuggestion } from "@/lib/mapping-ai";
 
 export type CoSaveState = { error?: string; ok?: string } | undefined;
 export type CoUploadState = ({ error?: string } & Partial<CoPreview>) | undefined;
@@ -77,4 +78,31 @@ export async function saveCos(offeringId: string, input: CoInput[]): Promise<CoS
   await prisma.auditLog.create({ data: { userId: r.user.id, action: "COS_SAVED", entity: "CourseOffering", entityId: offeringId, detail: { count: input.length } } });
   revalidatePath(`/courses/${offeringId}`, "layout");
   return { ok: "COs and the CO-PO matrix saved." };
+}
+
+export type SuggestState = { error?: string; mappings?: MappingSuggestion[] };
+
+/** Drafts the CO-PO mapping from the CO texts. Nothing is saved: the faculty reviews it in the grid first. */
+export async function suggestCoMapping(offeringId: string, cos: { code: string; text: string; kLevel: string }[]): Promise<SuggestState> {
+  const r = await editableOffering(offeringId);
+  if (!r.ok) return { error: r.error };
+  const filled = cos.filter((c) => c.text.trim());
+  if (filled.length === 0) return { error: "Type at least one course outcome first." };
+  if (filled.length < cos.length) return { error: "Every CO needs its text before the AI can suggest a mapping." };
+  if (cos.length > 15) return { error: "Too many COs for one suggestion." };
+
+  const since = new Date(Date.now() - 60 * 60 * 1000);
+  const recent = await prisma.auditLog.count({ where: { userId: r.user.id, action: "AI_MAPPING_SUGGESTED", createdAt: { gte: since } } });
+  if (recent >= 20) return { error: "You have used the suggestion many times this hour. Please try again later." };
+
+  const course = await prisma.course.findUnique({ where: { id: r.offering.courseId } });
+  const cols = await prisma.pO.findMany({
+    where: { regulationId: course!.regulationId, OR: [{ departmentId: null }, { departmentId: course!.departmentId }] },
+    orderBy: { order: "asc" },
+    select: { code: true, title: true, text: true },
+  });
+  const res = await askClaude({ code: course!.code, name: course!.name }, cos.map((c) => ({ code: c.code.trim().toUpperCase(), text: c.text.trim(), kLevel: c.kLevel })), cols);
+  if (!res.ok) return { error: res.error };
+  await prisma.auditLog.create({ data: { userId: r.user.id, action: "AI_MAPPING_SUGGESTED", entity: "CourseOffering", entityId: offeringId, detail: { cos: cos.length, mapped: res.mappings.length } } });
+  return { mappings: res.mappings };
 }

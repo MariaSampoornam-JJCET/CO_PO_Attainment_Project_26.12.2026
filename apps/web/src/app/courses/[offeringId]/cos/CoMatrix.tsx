@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { parseCoUpload, saveCos, type CoInput, type CoSaveState } from "@/app/actions/cos";
+import { parseCoUpload, saveCos, suggestCoMapping, type CoInput, type CoSaveState } from "@/app/actions/cos";
 
 type Col = { code: string; title: string };
 type Row = CoInput & { key: string };
@@ -19,6 +19,9 @@ export function CoMatrix({ offeringId, canEdit, columns, initial }: { offeringId
   useEffect(() => setRows(toRows(initial)), [sig]); // eslint-disable-line react-hooks/exhaustive-deps
   const [saved, setSaved] = useState<CoSaveState>();
   const [pending, start] = useTransition();
+  const [suggesting, startSuggest] = useTransition();
+  const [suggestError, setSuggestError] = useState<string>();
+  const [reasons, setReasons] = useState<{ co: string; po: string; level: number; reason: string }[]>();
   const [upload, uploadAction, uploading] = useActionState(parseCoUpload.bind(null, offeringId), undefined);
 
   const set = (key: string, patch: Partial<CoInput>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
@@ -37,6 +40,21 @@ export function CoMatrix({ offeringId, canEdit, columns, initial }: { offeringId
     return v.length ? (v.reduce((a, b) => a + b, 0) / v.length).toFixed(2) : "-";
   };
   const unmapped = rows.filter((r) => !Object.values(r.map).some((x) => typeof x === "number")).map((r) => r.code);
+
+  const anyMapped = rows.some((r) => Object.values(r.map).some((x) => typeof x === "number"));
+  const suggest = () => {
+    if (anyMapped && !window.confirm("The AI draft will replace the mapping now in the table (nothing is saved until you press Save). Continue?")) return;
+    setSuggestError(undefined);
+    startSuggest(async () => {
+      const res = await suggestCoMapping(offeringId, rows.map((r) => ({ code: r.code, text: r.text, kLevel: r.kLevel })));
+      if (res.error || !res.mappings) { setSuggestError(res.error ?? "No suggestion was returned."); return; }
+      const byCo = new Map<string, Record<string, number | null>>();
+      for (const m of res.mappings) byCo.set(m.co, { ...(byCo.get(m.co) ?? {}), [m.po]: m.level });
+      setRows((rs) => rs.map((r) => ({ ...r, map: byCo.get(r.code.trim().toUpperCase()) ?? {} })));
+      setReasons(res.mappings);
+      setSaved(undefined);
+    });
+  };
 
   const applyUpload = () => {
     if (!upload?.cos) return;
@@ -97,6 +115,25 @@ export function CoMatrix({ offeringId, canEdit, columns, initial }: { offeringId
           </tbody>
         </table>
       </div>
+
+      {canEdit && (
+        <div className="card space-y-2">
+          <div className="flex flex-wrap items-center gap-3">
+            <button className="btn-light" disabled={suggesting || pending} onClick={suggest}>{suggesting ? "Drafting the mapping…" : "Suggest mapping from my COs"}</button>
+            <span className="text-sm text-slate-600">Fills the grid above from your CO text. It is only a draft: check every cell, change what you disagree with, then press Save.</span>
+          </div>
+          {suggestError && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{suggestError}</p>}
+          {reasons && reasons.length === 0 && <p role="status" className="text-sm text-slate-600">The AI found no clear link for these COs. Fill the grid by hand.</p>}
+          {reasons && reasons.length > 0 && (
+            <details open className="text-sm">
+              <summary className="cursor-pointer font-semibold">Why the AI suggested these ({reasons.length}) - draft, not saved yet</summary>
+              <ul className="mt-2 list-disc space-y-0.5 pl-5 text-slate-700">
+                {reasons.map((m, i) => <li key={i}><strong>{m.co} → {m.po} ({m.level})</strong>: {m.reason}</li>)}
+              </ul>
+            </details>
+          )}
+        </div>
+      )}
 
       {unmapped.length > 0 && <p role="status" className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">{unmapped.join(", ")} {unmapped.length === 1 ? "has" : "have"} no mapped PO or PSO. That is allowed, but the CO then has no target.</p>}
 
