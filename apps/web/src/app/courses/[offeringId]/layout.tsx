@@ -15,7 +15,7 @@ export default async function CourseLayout({ children, params }: { children: Rea
         <div className="mx-auto max-w-5xl px-4 py-3">
           <h1 className="text-lg font-semibold">{c.code} · {c.name}</h1>
           <p className="text-sm text-slate-600">{c.department.name} · {offering.section} · {offering.academicYear} · {c.regulation.code} · Faculty: {offering.owner.name}</p>
-          <Stepper offeringId={offeringId} done={{ setup: p.setup, cos: p.cosDone, internal: p.internalDone }} />
+          <Stepper offeringId={offeringId} done={{ setup: p.setup, cos: p.cosDone, internal: p.internalDone, survey: p.surveyDone, university: p.seeDone }} />
         </div>
       </div>
       {!canEdit && (

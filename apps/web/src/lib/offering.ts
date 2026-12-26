@@ -68,5 +68,9 @@ export async function stepProgress(offeringId: string) {
     for (const m of withMarks.filter((x) => (x.value as number) > 0)) { const k = `${m.studentId}:${[...e.questions].find((q) => q.options.some((o) => o.subParts.some((s) => s.id === m.subPartId)))?.id}`; const set = seen.get(k) ?? new Set(); set.add(optOf.get(m.subPartId) ?? ""); seen.set(k, set); }
     if (![...seen.values()].some((v) => v.size > 1)) internalDone = true;
   }
-  return { students, cos, mapped, setup: students > 0, cosDone: cos > 0 && mapped > 0, internalDone };
+  const [surveyDone, seeCount] = await Promise.all([
+    prisma.surveyEntry.count({ where: { offeringId, text: { not: "" } } }).then(async (n) => n > 0 && ((await prisma.surveyResponse.count({ where: { offeringId } })) > 0 || (await prisma.surveyEntry.count({ where: { offeringId, source: "MANUAL", OR: [{ cVeryHigh: { gt: 0 } }, { cHigh: { gt: 0 } }, { cAverage: { gt: 0 } }, { cBelowAverage: { gt: 0 } }, { cLow: { gt: 0 } }] } })) > 0)),
+    prisma.seeResult.count({ where: { student: { offeringId } } }),
+  ]);
+  return { students, cos, mapped, setup: students > 0, cosDone: cos > 0 && mapped > 0, internalDone, surveyDone, seeDone: seeCount > 0 };
 }

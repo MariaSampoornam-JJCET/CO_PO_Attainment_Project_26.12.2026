@@ -7,7 +7,7 @@ const READS = new Set(["findUnique", "findUniqueOrThrow", "findFirst", "findFirs
 // Errors that mean "the connection could not be made", so even a write has not run yet.
 const NOT_CONNECTED = /Authentication timed out|ECONNREFUSED|ENOTFOUND|connection timeout|Can't reach database|DatabaseNotReachable|P1001|EAI_AGAIN|ETIMEDOUT/i;
 // Errors that may happen after a query started: safe to repeat only for reads.
-const DROPPED = /Connection terminated|ECONNRESET|server closed the connection|socket hang up/i;
+const DROPPED = /Connection terminated|ConnectionClosed|closed the connection|P1017|ECONNRESET|server closed the connection|socket hang up/i;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
