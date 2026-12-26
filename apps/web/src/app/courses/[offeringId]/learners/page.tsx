@@ -58,6 +58,7 @@ export default async function LearnersPage({ params, searchParams }: { params: P
     return (
       <div className="print-sheet">
         <p className="no-print mb-3 flex gap-2"><PrintButton /><Link className="btn-light" href={`?tab=${tab}`}>Back</Link></p>
+        <img src="/college-logo.jpeg" alt="JJ College of Engineering and Technology" className="mx-auto mb-2 h-auto w-full max-w-md" />
         <h2 className="text-center text-base font-semibold">{c.department.name}</h2>
         <p className="text-center text-sm">{c.code} · {c.name} · {offering.section} · {offering.academicYear}</p>
         <p className="mt-1 text-center text-sm font-semibold">{slow ? "Slow learners" : "Fast learners"} · {label} ({list.length} of {d.students.length} students)</p>

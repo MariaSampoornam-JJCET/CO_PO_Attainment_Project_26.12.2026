@@ -1,10 +1,19 @@
-import { AlignmentType, BorderStyle, Document, Packer, Paragraph, ShadingType, Table, TableCell, TableRow, TextRun, WidthType } from "docx";
+import { AlignmentType, BorderStyle, Document, Header as DocHeader, ImageRun, Packer, Paragraph, ShadingType, Table, TableCell, TableRow, TextRun, WidthType } from "docx";
+import { LOGO } from "./logo";
 
 /** Word documents for the learner meetings (the SL_FL circular and minutes layout). Plain data in, .docx bytes out. */
 export type Person = { regNo: string; name: string };
 export type Header = { dept: string; courseCode: string; courseName: string; yearSem: string; section: string; academicYear: string; semType: string; faculty: string; hod: string };
 
 const FONT = "Times New Roman";
+
+/** College letterhead at the top of every page of every generated file. */
+const WIDTH = 480;
+const letterhead = () => ({
+  default: new DocHeader({
+    children: [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 120 }, children: [new ImageRun({ type: "jpg", data: Buffer.from(LOGO.base64, "base64"), transformation: { width: WIDTH, height: Math.round((WIDTH * LOGO.height) / LOGO.width) }, altText: { title: "JJ College of Engineering and Technology", description: "College logo", name: "College logo" } })] })],
+  }),
+});
 const run = (text: string, o: { bold?: boolean; size?: number; underline?: boolean } = {}) => new TextRun({ text, font: FONT, size: o.size ?? 24, bold: o.bold, underline: o.underline ? {} : undefined });
 const para = (text: string, o: { bold?: boolean; align?: (typeof AlignmentType)[keyof typeof AlignmentType]; after?: number; before?: number; size?: number; underline?: boolean; bullet?: boolean } = {}) =>
   new Paragraph({ children: [run(text, o)], alignment: o.align, spacing: { after: o.after ?? 120, before: o.before ?? 0 }, bullet: o.bullet ? { level: 0 } : undefined });
@@ -100,14 +109,14 @@ export async function meetingDoc(h: Header, m: Meeting): Promise<Buffer> {
     table(),
     ...signatures("Faculty", "HOD"),
   ];
-  const page = { margin: { top: 1000, bottom: 1000, left: 1200, right: 1200 } };
-  return Packer.toBuffer(new Document({ sections: [{ properties: { page }, children: circular }, { properties: { page }, children: mins }] }));
+  const page = { margin: { top: 1000, bottom: 1000, left: 1200, right: 1200, header: 400 } };
+  return Packer.toBuffer(new Document({ sections: [{ properties: { page }, headers: letterhead(), children: circular }, { properties: { page }, headers: letterhead(), children: mins }] }));
 }
 
 /** "Slow Learners Retest Marks" sheet (spec 4.10). */
 export async function retestDoc(h: Header, examLabel: string, rows: (Person & { mark: string })[]): Promise<Buffer> {
-  const page = { margin: { top: 1000, bottom: 1000, left: 1200, right: 1200 } };
-  return Packer.toBuffer(new Document({ sections: [{ properties: { page }, children: [
+  const page = { margin: { top: 1000, bottom: 1000, left: 1200, right: 1200, header: 400 } };
+  return Packer.toBuffer(new Document({ sections: [{ properties: { page }, headers: letterhead(), children: [
     ...title(h),
     para(`Assessment Test - ${examLabel}`, { bold: true, align: AlignmentType.CENTER, after: 60, size: 26 }),
     para("Slow Learners Retest Marks", { bold: true, align: AlignmentType.CENTER, after: 200, size: 26, underline: true }),
@@ -119,8 +128,8 @@ export async function retestDoc(h: Header, examLabel: string, rows: (Person & { 
 
 /** "Assignment - I - Marks" sheet. */
 export async function assignmentMarksDoc(h: Header, no: string, rows: (Person & { mark: string })[], max: number): Promise<Buffer> {
-  const page = { margin: { top: 1000, bottom: 1000, left: 1200, right: 1200 } };
-  return Packer.toBuffer(new Document({ sections: [{ properties: { page }, children: [
+  const page = { margin: { top: 1000, bottom: 1000, left: 1200, right: 1200, header: 400 } };
+  return Packer.toBuffer(new Document({ sections: [{ properties: { page }, headers: letterhead(), children: [
     ...title(h),
     para(`Assignment - ${no} - Marks`, { bold: true, align: AlignmentType.CENTER, after: 60, size: 26, underline: true }),
     para(`${h.courseCode} - ${h.courseName} · ${secTail(h)} · Maximum marks ${max}`, { align: AlignmentType.CENTER, after: 200 }),
