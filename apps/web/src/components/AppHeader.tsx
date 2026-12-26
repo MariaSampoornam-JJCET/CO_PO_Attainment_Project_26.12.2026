@@ -10,7 +10,10 @@ export function AppHeader({ user }: { user: CurrentUser }) {
           <Link href="/" className="font-semibold text-indigo-700">CO-PO Attainment</Link>
           <nav className="flex gap-4 text-sm text-slate-600">
             {user.role === "ADMIN" ? (
-              <Link href="/admin/faculty" className="hover:text-slate-900">Faculty accounts</Link>
+              <>
+                <Link href="/admin/faculty" className="hover:text-slate-900">Faculty accounts</Link>
+                <Link href="/admin/courses" className="hover:text-slate-900">Department courses</Link>
+              </>
             ) : (
               <Link href="/courses" className="hover:text-slate-900">My courses</Link>
             )}

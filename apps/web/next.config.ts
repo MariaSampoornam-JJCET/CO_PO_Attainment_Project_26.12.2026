@@ -6,8 +6,8 @@ import { loadEnvConfig } from "@next/env";
 loadEnvConfig(path.resolve(__dirname, "../.."));
 
 const config: NextConfig = {
-  transpilePackages: ["@copo/db"],
-  serverExternalPackages: ["pg", "@prisma/adapter-pg", "bcryptjs"],
+  transpilePackages: ["@copo/db", "@copo/engine", "@copo/excel"],
+  serverExternalPackages: ["pg", "@prisma/adapter-pg", "bcryptjs", "exceljs"],
   turbopack: { root: path.resolve(__dirname, "../..") },
 };
 

@@ -28,3 +28,4 @@ packages/db/generated/
 next-env.d.ts
 .claude/
 *.tsbuildinfo
+scripts/_*.ts
