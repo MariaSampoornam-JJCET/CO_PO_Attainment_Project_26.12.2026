@@ -484,6 +484,7 @@ Input the workbook's **stage values**, and check the engine reproduces the later
 Known workbook problems, to be recorded in the test file and **not** reproduced:
 - The workbook's internal value (1.7576) is an average of student levels. The app uses the class percentage method (5.1), so this input is used only to test the downstream formulas.
 - The workbook's SEE average (2.5357) does not match its own 62 student grades, which average **2.2903** (4 O, 10 A+, 18 A, 22 B+, 2 B, 6 U). The engine keeps a grade-average function for future regulations, and its unit test uses the real grades and expects 2.2903. It is not exposed in R2025.
+- The workbook's PSO columns (Step 6) use CO1's overall value (2.3264) for every CO, so its PSO1 / PSO2 / PSO3 direct attainment (2.3264, 1.3959, 1.7060) are wrong. The engine gives 2.3885, 1.4204, 1.7345. The golden test checks the PO columns against the workbook and the PSO columns against the correct formula.
 - The golden test calls the engine directly with the workbook's numbers, so it does not need R2021 to be seeded.
 - Step 1 and Step 5 hold different CO-PO matrices. The golden test uses the Step 5 matrix (it is the one the later stages were computed from).
 
