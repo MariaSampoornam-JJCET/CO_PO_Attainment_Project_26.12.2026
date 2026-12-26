@@ -1,6 +1,6 @@
 import { prisma } from "@copo/db";
 import {
-  coSurvey, coTarget, coAttained, directAttainment, internalAttainment, poAttainment, resolveThresholds, seeByGradeCriteria,
+  coSurvey, coTarget, questionPct, surveyTotal, coAttained, directAttainment, internalAttainment, poAttainment, resolveThresholds, seeByGradeCriteria,
   type ExamInput, type MappingMatrix, type SurveyCounts,
 } from "@copo/engine";
 import { matrixColumns } from "./offering";
@@ -82,10 +82,12 @@ export async function courseAttainment(offeringId: string) {
   const matrix: MappingMatrix = {};
   for (const co of off.cos) matrix[co.code] = Object.fromEntries(co.maps.map((m) => [m.po.code, m.level]));
 
+  const surveyDetail: { co: string; questions: { text: string; counts: SurveyCounts; total: number; pct: number | null }[]; pct: number | null; level: number | null }[] = [];
   const rows: CoRow[] = off.cos.map((co) => {
     const i = internal.perCo[co.code];
     const qs = off.surveyEntries.filter((e) => e.coId === co.id && e.text.trim() !== "").map(countsOf);
     const sv = coSurvey(qs, t.levels);
+    surveyDetail.push({ co: co.code, questions: off.surveyEntries.filter((e) => e.coId === co.id && e.text.trim() !== "").map((e) => { const c = countsOf(e); return { text: e.text, counts: c, total: surveyTotal(c), pct: questionPct(c) }; }), pct: sv.pct, level: sv.level });
     const d = directAttainment(i?.level ?? null, sv.level, seeResult.level, off.seeWeight);
     const ct = reg.coTargetPct ? coTarget(co.code, matrix, colCodes, reg.coTargetPct) : { avgMapping: null, target: null };
     return {
@@ -102,7 +104,7 @@ export async function courseAttainment(offeringId: string) {
   const po = poAttainment(colCodes, coCodes, matrix, overall, t.poTargetPct);
 
   return {
-    off, reg, t, columns, rows, po, matrix, seeResult, seeCount: see.length, studentCount: students.length,
+    off, reg, t, columns, rows, po, matrix, surveyDetail, seeResult, seeCount: see.length, studentCount: students.length,
     internalStudents: internal.includedStudents.length, issues: internal.issues.length,
     examCount: off.exams.length, responses: responses.length,
     // Conducted exams where nobody has marks yet: the figures use the other exams only.

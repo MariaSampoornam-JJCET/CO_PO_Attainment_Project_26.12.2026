@@ -86,7 +86,7 @@ export function CoMatrix({ offeringId, canEdit, columns, initial, aiEnabled = fa
           <tbody>
             {rows.map((r) => (
               <tr key={r.key} className="border-b border-slate-100 align-top last:border-0">
-                <td className="px-3 py-2"><input aria-label="CO code" value={r.code} disabled={!canEdit} onChange={(e) => set(r.key, { code: e.target.value.toUpperCase() })} className="field w-20" /></td>
+                <td className="px-3 py-2"><input aria-label="CO code" value={r.code} disabled={!canEdit} onChange={(e) => set(r.key, { code: e.target.value.toUpperCase() })} className="field w-20 min-w-[4.5rem] shrink-0" /></td>
                 <td className="px-3 py-2"><textarea aria-label={`Text of ${r.code}`} value={r.text} disabled={!canEdit} rows={2} onChange={(e) => set(r.key, { text: e.target.value })} className="field min-w-80" /></td>
                 <td className="px-3 py-2">
                   <select aria-label={`K-level of ${r.code}`} value={r.kLevel} disabled={!canEdit} onChange={(e) => set(r.key, { kLevel: e.target.value })} className="field w-40">

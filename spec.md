@@ -392,6 +392,10 @@ Sheets in the order of the old workbook, each starting with "Department of <depa
 7. PO attainment: maximum, target, direct attainment, Attained/Not attained.
 Values are exported as numbers. Calculated cells are plain values (formulas are not required, and the tool is the source of truth).
 
+Built in stage 7: button **Download 7-step workbook (Excel)** in the course header (owner and department HOD). Sheet 2 holds, for each conducted question-wise exam, the question-wise marks with the CO row and the maximum row, each student's CO %, and the class table. Sheet 4 lists the grade of each student and whether it counts (grade at or above the cut grade). A **Provisional** line appears under sheet 5 when the survey or the university result is incomplete. Every sheet has the college logo and the signature block (Faculty In-Charge on the left, HOD on the right).
+
+Step guide (A19): a one-sentence "What to do here" line and a **Next step** link appear under the stepper on every step.
+
 ### 7.2 Course file (`<CourseCode>_<Section>_<AcademicYear>_SL_FL.xlsx`)
 Sheets: one analysis sheet per conducted exam (table), one Slow-learner and one Fast-learner list per exam, **Summary** (table + chart image),
 **Mark distribution** (table + chart image), **Overall**, **URA**. Header: department, course code and name, batch, semester.
