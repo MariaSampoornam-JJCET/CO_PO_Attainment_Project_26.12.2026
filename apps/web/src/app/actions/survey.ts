@@ -96,7 +96,7 @@ async function _submitSurvey(token: string, _prev: SubmitState, form: FormData):
     prisma.student.findFirst({ where: { offeringId: link.offeringId, regNo: { equals: regNo, mode: "insensitive" } }, select: { id: true } }),
     prisma.surveyEntry.findMany({ where: { offeringId: link.offeringId, source: "ONLINE", text: { not: "" } }, select: { id: true } }),
   ]);
-  if (!student) return { error: "This register number is not in the class list. Check it and try again." };
+  if (!student) return { error: "This register number is not in the class list of this course. Check the number, and check that you opened the survey link given for your own class." };
   const ratings: Record<string, number> = {};
   for (const e of entries) {
     const v = Number(form.get(`q_${e.id}`));
