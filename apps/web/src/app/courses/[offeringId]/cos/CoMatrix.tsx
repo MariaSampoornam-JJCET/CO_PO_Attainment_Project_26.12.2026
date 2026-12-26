@@ -7,7 +7,8 @@ import { parseCoUpload, saveCos, type CoInput, type CoSaveState } from "@/app/ac
 type Col = { code: string; title: string };
 type Row = CoInput & { key: string };
 
-const K_LEVELS = ["K1", "K2", "K3", "K4", "K5", "K6"];
+const K_NAMES: Record<string, string> = { K1: "Remember", K2: "Understand", K3: "Apply", K4: "Analyze", K5: "Evaluate", K6: "Create" };
+const K_LEVELS = Object.keys(K_NAMES);
 
 const toRows = (initial: CoInput[]): Row[] => (initial.length ? initial : [{ code: "CO1", text: "", kLevel: "", map: {} }]).map((c, i) => ({ ...c, key: c.id ?? `new${i}` }));
 
@@ -59,10 +60,11 @@ export function CoMatrix({ offeringId, canEdit, columns, initial }: { offeringId
                 <td className="px-3 py-2"><input aria-label="CO code" value={r.code} disabled={!canEdit} onChange={(e) => set(r.key, { code: e.target.value.toUpperCase() })} className="field w-20" /></td>
                 <td className="px-3 py-2"><textarea aria-label={`Text of ${r.code}`} value={r.text} disabled={!canEdit} rows={2} onChange={(e) => set(r.key, { text: e.target.value })} className="field min-w-80" /></td>
                 <td className="px-3 py-2">
-                  <select aria-label={`K-level of ${r.code}`} value={r.kLevel} disabled={!canEdit} onChange={(e) => set(r.key, { kLevel: e.target.value })} className="field w-28">
+                  <select aria-label={`K-level of ${r.code}`} value={r.kLevel} disabled={!canEdit} onChange={(e) => set(r.key, { kLevel: e.target.value })} className="field w-40">
                     <option value="">Select</option>
-                    {[...K_LEVELS, ...(r.kLevel && !K_LEVELS.includes(r.kLevel) ? [r.kLevel] : [])].map((k) => <option key={k} value={k}>{k}</option>)}
+                    {[...K_LEVELS, ...(r.kLevel && !K_LEVELS.includes(r.kLevel) ? [r.kLevel] : [])].map((k) => <option key={k} value={k}>{K_NAMES[k] ? `${k} - ${K_NAMES[k]}` : k}</option>)}
                   </select>
+                  {r.kLevel && K_NAMES[r.kLevel] && <span className="mt-1 block text-xs text-slate-500">{K_NAMES[r.kLevel]}</span>}
                 </td>
                 <td className="px-3 py-2">{canEdit && rows.length > 1 && <button className="text-sm text-red-700 hover:underline" onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}>Remove</button>}</td>
               </tr>
@@ -70,6 +72,7 @@ export function CoMatrix({ offeringId, canEdit, columns, initial }: { offeringId
           </tbody>
         </table>
         {canEdit && <div className="border-t border-slate-100 p-3"><button className="btn-light" onClick={addRow}>Add a CO</button></div>}
+        <p className="border-t border-slate-100 px-3 py-2 text-xs text-slate-500">K-levels (Bloom's taxonomy): {K_LEVELS.map((k) => `${k} ${K_NAMES[k]}`).join(" · ")}</p>
       </div>
 
       <div className="card overflow-x-auto p-0">
