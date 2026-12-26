@@ -12,7 +12,7 @@ const STEPS = [
   { key: "attainment", label: "6. CO attainment" },
   { key: "po", label: "7. PO attainment" },
 ];
-const BUILT = new Set(["setup", "cos"]);
+const BUILT = new Set(["setup", "cos", "internal"]);
 
 export function Stepper({ offeringId, done }: { offeringId: string; done: Record<string, boolean> }) {
   const path = usePathname();

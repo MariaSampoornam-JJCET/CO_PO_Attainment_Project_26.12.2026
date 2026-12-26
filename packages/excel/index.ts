@@ -1,3 +1,4 @@
 export * from "./common";
 export * from "./students";
 export * from "./cos";
+export * from "./marks";

@@ -55,5 +55,17 @@ export async function stepProgress(offeringId: string) {
     prisma.cO.count({ where: { offeringId } }),
     prisma.cOPOMap.count({ where: { co: { offeringId }, level: { not: null } } }),
   ]);
-  return { students, cos, mapped, setup: students > 0, cosDone: cos > 0 && mapped > 0 };
+  // Step 3 is done when a conducted question-wise exam has marks and no either/or conflicts (spec 4.5c).
+  const exams = await prisma.exam.findMany({ where: { offeringId, conducted: true, entryMode: "QUESTION_WISE" }, include: { marks: { select: { studentId: true, subPartId: true, value: true } }, questions: { include: { options: { include: { subParts: { select: { id: true } } } } } } } });
+  let internalDone = false;
+  for (const e of exams) {
+    const withMarks = e.marks.filter((m) => m.value !== null);
+    if (withMarks.length === 0) continue;
+    const optOf = new Map<string, string>();
+    e.questions.forEach((q) => q.options.forEach((o) => o.subParts.forEach((s) => optOf.set(s.id, `${q.id}${o.label}`))));
+    const seen = new Map<string, Set<string>>();
+    for (const m of withMarks) { const k = `${m.studentId}:${[...e.questions].find((q) => q.options.some((o) => o.subParts.some((s) => s.id === m.subPartId)))?.id}`; const set = seen.get(k) ?? new Set(); set.add(optOf.get(m.subPartId) ?? ""); seen.set(k, set); }
+    if (![...seen.values()].some((v) => v.size > 1)) internalDone = true;
+  }
+  return { students, cos, mapped, setup: students > 0, cosDone: cos > 0 && mapped > 0, internalDone };
 }
