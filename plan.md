@@ -1,6 +1,6 @@
 # CO-PO Attainment System: Plan
 
-Status: DRAFT v1 (2026-12-26). Next documents: `spec.md`, then deployment.
+Status: v2 (2026-12-26). `spec.md` is written and Milestone 1 stages 1 to 7 are built on the `dev` branch. Open: the A19 test with two faculty, the impact analysis (needs university grades), the slow-learner action plan. Next: deployment.
 Source of truth for formulas: `COPO-DisComp-CS3551 -2024-25.xls` (the workbook is the golden test case).
 
 ---
@@ -228,11 +228,12 @@ course code. Nothing is overwritten. Closed years become read-only.
 |---|---|
 | Framework | Next.js (App Router) + TypeScript + Tailwind CSS |
 | Database | PostgreSQL (open source), accessed through Prisma. SQLite is allowed for local dev only |
-| Auth | Email + password (Auth.js). Roles: admin, faculty |
+| Auth | Email + password in a signed session cookie (custom, built). Roles: admin (HOD), faculty. Accounts are created only by the department admin |
 | Excel in/out | ExcelJS (templates, upload parsing, export) |
 | Charts / PDF | Recharts, server-side PDF rendering |
 | AI | Anthropic API |
-| Packaging | Docker, so the app can run on Vercel + hosted Postgres or on a college server. The final choice is made at deployment |
+| Packaging | As built: Neon free PostgreSQL (Singapore, `production` and `dev` branches), no Docker yet. The final hosting (Vercel + hosted Postgres or a college server) is decided at deployment |
+| Word / Excel | `docx` for the Word documents (circular, minutes, retest and assignment sheets), ExcelJS for Excel; the college logo is the header of every generated file |
 
 **Calculation engine:** a pure TypeScript module with no UI and no database. Tested against the CS3551 workbook (golden test).
 
@@ -324,6 +325,8 @@ Tick each item during review.
 7a. **Learner analysis:** slow/fast learner tables, lists, charts, mark ranges and URA, exported in the course-file format.
 8. **Review and polish:** go through the checklist, then write `spec.md`, then deploy.
 
+**Build progress (Milestone 1, 2026-12-26):** phases 1 to 5 and 7a are built, plus the 7-step Excel workbook and the step guide. Steps 6 and 7 stay locked until the university grades are entered. Remaining in Milestone 1: the A19 test with two faculty, the impact analysis, the slow-learner action plan.
+
 ## 11a. Release order
 
 1. **Milestone 1:** the slow/fast learner analysis (section 4a) **and** the CO-PO attainment calculation (sections 3–4), including the **public survey link**, built together on the shared
@@ -339,6 +342,9 @@ Test data for Milestone 1: the CS3551 workbook (CO-PO calculation), and the OOP 
 (learner analysis and the question pattern).
 
 ## 12. Open items (not blocking)
+
+- **Decided during the build:** absent students stay a separate group (not slow); learner lists use the mark in the test; steps 6 and 7 wait for the university grades; the impact analysis comes after the university grades; learner documents are Word files with the college logo; mapping suggestion is rule-based in Milestone 1.
+- Still open: confirm the internal /40 rule; impact analysis format; slow-learner action plan layout; optional survey class password; HOD department profile screen; delete the test course and accounts before real use.
 
 - Reg 2021 PO/PSO texts: still to be sent by the user. The Reg 2025 PO and PSO texts come from the CS25C07 handout (done).
 - The project review document (3 reviews, each out of 20) was mentioned but has not arrived.

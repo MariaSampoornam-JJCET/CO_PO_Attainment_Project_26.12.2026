@@ -1,5 +1,7 @@
 # CO-PO Attainment System: Specification, Milestone 1
 
+> **Build status (2026-12-26):** stages 1 to 7 are built on the `dev` branch. Open: the A19 test with two faculty, the impact analysis (needs university grades), and the slow-learner action plan. Sections below describe what is built; "Changes made during the build" in section 12 lists where the build differs from the first draft.
+
 Status: DRAFT v1 (2026-12-26). Based on `plan.md`. Covers **Milestone 1 only**.
 Milestone 1 = **CO-PO attainment calculation** + **slow/fast learner analysis**, on a shared foundation
 (accounts, courses, student list, question pattern, marks entry).
@@ -20,8 +22,8 @@ Milestone 1 = **CO-PO attainment calculation** + **slow/fast learner analysis**,
 | Survey | **Public survey link** per course (no login), 2 questions per CO, one response per register number, optional closing date. Results flow into Step 4 automatically. Manual entry of counts stays as a fallback. |
 | University result | Upload or type grades per student. SEE attainment. |
 | Final calculation | CO attainment (internal, survey, direct, SEE, overall), PO-CO computation matrix, PO attainment vs target. |
-| Learner analysis | Slow/fast learner tables and lists per exam, summary chart, mark-range distribution, overall sheet, university result analysis (URA). |
-| Export | Excel: the 7-step workbook layout, and the course-file layout (learner analysis). |
+| Learner analysis | Slow/fast learner tables and lists per exam, retest marks, summary chart, mark-range distribution, overall sheet, university result analysis (URA), assignments (fast learners), Word documents for the learner meetings. The impact analysis and the slow-learner action plan follow. |
+| Export | Excel: the 7-step workbook layout, and the course-file layout (learner analysis). Word: circular and minutes (slow and fast learners), retest marks sheet, assignment marks sheets, all with the college logo. |
 | Usability | Guided step flow with a progress bar, validation messages, help text on every page. |
 
 ### Out of scope (Milestone 2 and later)
@@ -83,6 +85,7 @@ The database is PostgreSQL, accessed through Prisma. Field types are indicative.
 | `SurveyLink` | `offeringId` (unique), `token` (random, 128-bit), `status` (DRAFT/OPEN/CLOSED), `opensAt`, `closesAt` | One public link per offering. |
 | `SurveyResponse` | `offeringId`, `studentId`, `submittedAt`, `ratings` (one value 1–5 per question) | Unique per (offering, student). Individual answers are never shown to faculty. |
 | `SeeResult` | `studentId`, `grade`, `totalMarks` (optional) | Unique per student. R2025: the question-wise ESE marks live in the normal `Mark` table (exam type ESE). |
+| `AssignmentMark` | `studentId`, `number` (1 or 2), `value` (0 to 10) | Unique per (student, number). Course file only; never used in CO attainment. |
 | `AuditLog` | `userId`, `action`, `entity`, `entityId`, `detail` | Marks changes, uploads, account changes. |
 
 Constraints:
@@ -193,6 +196,8 @@ stepper along the top with a progress indicator. Each step shows a green tick wh
 - Matrix grid: rows = COs, columns = the regulation's POs/PSOs. Each cell is one of `-`, `1`, `2`, `3`. Keyboard friendly (type the digit, Tab to move).
 - Column **Average** row (mean of the mapped COs; "-" cells are ignored; a column with no mapped CO shows "-").
 - Upload option for the same table (Excel template provided).
+- **K-level** is chosen from a dropdown (K1 Remember … K6 Create) and its name is shown under the box.
+- **Suggest mapping** fills the matrix by rules from the CO text (action verbs and keywords), with no AI key. The faculty reviews and corrects it. The Claude version of this is Milestone 2.
 - Warning if a CO has no mapped PO/PSO at all (allowed; syllabus CS25C07 has CO1 with no mapping).
 - The grid refuses duplicates and shows the same PO column only once.
 
@@ -228,6 +233,9 @@ One tab per exam: **IAT-1, IAT-2, Model**. Each exam has a switch "Conducted" (d
 **e) Per-exam result (shown under the grid)**
 - Table: CO, maximum marks (over the students, shown as min–max because it can vary by option), % of students with CO % ≥ threshold.
 
+**d) Question paper upload (built)**
+- In the pattern editor the faculty can upload the question paper (.docx). The app reads the question table (Q.No, Unit, Area, CO, BT, Complexity, Marks) and fills the pattern for review before saving. A question that lists two COs is shown as an error to correct in the paper, as agreed (no splitting).
+
 ### 4.6 Step 4: Course end survey (public link)
 **Faculty side**
 - Table with 2 questions per CO. The question text is editable (the faculty types it; Claude drafts it in Milestone 2).
@@ -255,24 +263,32 @@ One tab per exam: **IAT-1, IAT-2, Model**. Each exam has a switch "Conducted" (d
 - Shows, per CO, the class percentage and level (same method as 5.1) and the grade distribution.
 
 ### 4.8 Step 6: CO attainment (read-only)
+- **Locked until the university grades are entered** (decided 2026-12-26). The stepper shows "(after university result)" and the page says "Available after the university result is entered". No provisional numbers are shown before that.
 - Table with rows: Internal attainment, Course end survey, Direct attainment (internal), Direct attainment (SEE), Overall direct attainment; columns CO1…COn and Average.
 - For regulations with a CO target (R2025), two more rows appear: **CO target** and **Status** (Attained / Not attained), comparing the overall direct attainment with the target (see 5.4a).
 - A **Provisional** badge appears if the survey or the university result is missing (see 5.5).
 - Each number has an "i" popup showing how it was calculated, with the real numbers.
 
 ### 4.9 Step 7: PO attainment (read-only)
+- Locked in the same way until the university grades are entered.
 - PO-CO computation matrix, PO direct attainment, PO maximum, PO target, and **Attained / Not attained** per PO/PSO. A bar chart compares attainment with target.
 - Export buttons: **Download 7-step workbook (Excel)**.
 
 ### 4.10 Learner analysis (separate menu inside the course)
-Tabs: **IAT-1 | IAT-2 | Model | University | Summary | Overall**.
+Tabs: **IAT-1 | IAT-2 | Model | University | Summary | Overall | Assignments**. Only exams with marks appear.
 - Each exam tab: table (Sl.no, Register number, Name, Arrears, Marks, Performance, Category), with Slow/Fast filter, and buttons **Print slow-learner list**, **Print fast-learner list**.
 - **Summary:** class strength, slow and fast counts and percentages, and high performers for each exam and for the university result, with a clustered bar chart.
 - **Mark distribution:** counts per range for each exam and the university result, with a column chart.
 - **Overall:** IAT-1, IAT-2, Model (each with original and retest mark), University grade, Arrears, and **Internal marks (/40)** = (IAT-1 + IAT-2 + Model, each out of 100, effective or original as per the handout rule) scaled to 40 and rounded to the nearest integer. One row per student. (Open item 6: whether the retest or the original goes into the /40.)
 - **URA:** grade-wise count and percentage and the overall pass percentage.
 - Signature block at the bottom of printed pages and exported sheets: **"Faculty In-Charge (<name>, <designation>/<dept short>)" on the left and "HOD/<dept short>" on the right.** The designation comes from the faculty profile.
-- Button **Download course file (Excel)**.
+- Button **Download course file (Excel)**: Summary, per-exam Analysis, Slow and Fast lists, University, URA, Mark Distribution and Overall sheets, each with the college logo and the signature block.
+- **Students with no marks and not marked Absent** are in neither list; a yellow notice on the exam tab says how many and points to step 3.
+- **Lists use the mark in the test itself** (the original mark), so a student stays on the slow list, circular and retest sheet after the retest mark is entered. The table's Category and the counts use the effective mark (retest replaces the original).
+- **Word documents** (below each exam table, college logo in the header, Faculty left and HOD right): **Circular and minutes** for slow learners and for fast learners (the faculty fills circular date, meeting date, time, venue and chairperson; the fast-learner wording uses the course's limit, for example "scored 50 marks and above"); **Slow learners retest marks sheet** (Marks column from the retest marks entered).
+- **Assignments tab:** Assignment I lists the fast learners of IAT-1 and Assignment II those of IAT-2 (all students if that exam has no marks yet). The faculty types marks out of 10 and saves; **Download marks sheet (Word)**. Course file only.
+- **Impact analysis page (to build):** slow learners in IAT-1, IAT-2, Model and University, before retest against the university result, with analysis text and staff feedback. Locked until university grades exist.
+- **Slow-learner action plan (to build):** per slow learner, remedial notes and the retest table for the course file.
 
 ---
 
@@ -439,9 +455,10 @@ Errors block saving that step's data; warnings never block.
 /packages/excel    ExcelJS read/write: templates, uploads, the two export layouts
 /prisma            schema.prisma, migrations, seed (regulations, grade table, POs)
 /scripts           create-admin.ts
-/docker            Dockerfile, docker-compose (web + postgres) for local and college-server use
+/docker            (not built) Dockerfile for deployment, decided later
 ```
 
+- **As built:** Next.js 16 (App Router, Turbopack), Prisma 7 with the pg adapter, a free **Neon PostgreSQL** project (Singapore) with `production` and `dev` branches, no Docker. Login is a signed session cookie (8 hours) with the role read from the database on every request; accounts are created only by the department admin (Neon's managed sign-up is not used). Word files use the `docx` library, Excel files ExcelJS, the college logo is stored in `apps/web/src/lib/logo.ts` and `apps/web/public`. The database is far from the laptop, so writes use bulk statements and every action reports a database interruption as "Nothing was lost. Please try again".
 - **Admin bootstrap:** `npm run create-admin -- --department "Information Technology" --short IT --name "<HOD name>" --email <email>` creates the department and its first admin with a temporary password that must be changed at first login. (Default for open item 5.)
 - **Seed:** regulations R2021 and R2025, their PO rows (codes only until the texts arrive), R2021/R2025 grade table.
 - **Security:** HTTPS only in production; CSRF protection; parameterised queries (Prisma); upload size limit 5 MB, `.xlsx`/`.csv` only, parsed server-side and never executed; rate-limited login; audit log on marks, uploads and account changes.
@@ -523,21 +540,21 @@ Checked on 2026-12-26 against `OOP Course File 2025-26 SL & FL.xlsx` (CS25C07, I
 | A16 | Learner Analysis: change Fast threshold from 50 to 60 | Tables and counts update immediately |
 | A17 | Print the Slow-learner list | One page, with the signature block, no navigation bars |
 | A18 | Export the 7-step workbook and the course file | Both open in Excel with correct numbers and embedded charts |
-| A19 | A new faculty member completes a course end-to-end with only the on-screen help | No training needed (test with two faculty) |
+| A19 | A new faculty member completes a course end-to-end with only the on-screen help | No training needed (test with two faculty). Built: a "What to do here" line and a Next step link on every step. **Test with two faculty still to do.** |
 
 ---
 
 ## 11. Build order inside Milestone 1
 
-| Stage | Content | Done when |
-|---|---|---|
-| 1 | Repository, Docker, Prisma schema, seed, create-admin script, login, roles, faculty accounts | A1–A3 |
-| 2 | Courses, student list upload, CO and matrix screens | A4–A5 |
-| 3 | Engine: internal, survey, direct, PO (with tests 10.1 and 10.2) | Unit tests green |
-| 4 | Question pattern editor, marks grid, Excel template/upload, absent and either/or rules | A6–A11 |
-| 5 | Survey (public link and results), university grades, CO attainment and PO attainment screens | A12–A15 |
-| 6 | Learner analysis, print lists, charts | A16–A17, test 10.3 |
-| 7 | Excel exports, stepper and help text, polish | A18–A19 |
+| Stage | Content | Done when | Status |
+|---|---|---|---|
+| 1 | Repository, Docker, Prisma schema, seed, create-admin script, login, roles, faculty accounts | A1–A3 | **Done** |
+| 2 | Courses, student list upload, CO and matrix screens | A4–A5 | **Done** |
+| 3 | Engine: internal, survey, direct, PO (with tests 10.1 and 10.2) | Unit tests green | **Done** (79 tests) |
+| 4 | Question pattern editor, marks grid, Excel template/upload, absent and either/or rules | A6–A11 | **Done** |
+| 5 | Survey (public link and results), university grades, CO attainment and PO attainment screens | A12–A15 | **Done** (steps 6 and 7 lock until the university result) |
+| 6 | Learner analysis, print lists, charts | A16–A17, test 10.3 | **Done**, plus Word documents, assignments and the Excel course file |
+| 7 | Excel exports, stepper and help text, polish | A18–A19 | **Built** (7-step workbook, step guide); A19 test pending |
 
 ---
 
@@ -569,6 +586,33 @@ Checked on 2026-12-26 against `OOP Course File 2025-26 SL & FL.xlsx` (CS25C07, I
 | Internal marks (/40) | Milestone 1: exams only, as in the handout: (AT-1 + AT-2 + Model, out of 300) scaled to 40 and rounded. A per-course setting can later switch to "Syllabus weights" once the HOD sets the rule. |
 | Assignments, quiz, flipped classroom, project marks | Recorded for the course file only. They never affect CO attainment (they may later, if the HOD provides rubrics). |
 | Assignment audience | Fast learners (50 and above) from the exam list. |
+| Absent students | Kept as their own group **Absent**, not counted as slow or fast (decided 2026-12-26, after the comparison with the old sheet, which counted them as slow). Faculty enters the retest marks later. |
+| Steps 6 and 7 | Locked until the university grades are entered; no provisional numbers before that. |
+| Impact analysis | Built after the university grades are available. It stays locked until then. |
+| Learner documents | Generated as Word (.docx) with the college logo as header: circular and minutes (slow and fast), retest marks sheet, assignment marks sheets. Fast-learner wording follows the course setting, not the old "more than 80". |
+| Mapping suggestion | Rule-based in Milestone 1 (no AI key). The Claude version is Milestone 2. |
+| Either/or marks | Zeros typed in the unanswered option are not a conflict; marks above 0 in both options are. |
+| Database and hosting while building | Neon free PostgreSQL (Singapore) with a `dev` branch; no Docker; final hosting decided at deployment. |
 
-### Open (to confirm; none blocks the start of stage 1)
-None at the moment.
+### Changes made during the build (differences from the first draft)
+- Login is a custom signed cookie, not Auth.js; admin-created accounts only.
+- Neon PostgreSQL instead of Docker for development; Docker removed from the structure for now.
+- K-level dropdown with descriptions; rule-based "Suggest mapping".
+- Question paper (.docx) upload fills the pattern.
+- Either/or zero rule (above).
+- Survey register-number errors say which class list the number must belong to.
+- Learner lists use the original mark; Absent kept separate; notice for students with no marks.
+- Steps 6 and 7 locked until the university grades exist.
+- Word documents, assignments tab, Excel course file, 7-step workbook, college logo, step guide (sections 4.10 and 7).
+- Checked against the old OOP sheet: IAT-2 and Model marks identical for every student; differences recorded in 10.3.
+
+### Open
+| # | Item | Needed for |
+|---|---|---|
+| 1 | Internal marks out of 40: confirm that conducted exams are averaged as a percentage and scaled to 40, with the retest mark used where it exists (asked, not yet answered). | Overall sheet |
+| 2 | Impact analysis format (build after the university grades are entered; sample: `Impact Analysis & Recommentations_TOC.pdf`). | Impact analysis |
+| 3 | Slow-learner action plan: wording and table layout. | Course file |
+| 4 | A19 test with two faculty. | Acceptance |
+| 5 | Optional extra check on the public survey link (for example a class password), asked and not answered. | Survey |
+| 6 | HOD department profile screen (vision, mission, PEOs): not built yet; needed for the handout in Milestone 3. | Milestone 3 |
+| 7 | Delete the made-up test course ZZTEST1 and the test accounts before real use. | Cleanup |
