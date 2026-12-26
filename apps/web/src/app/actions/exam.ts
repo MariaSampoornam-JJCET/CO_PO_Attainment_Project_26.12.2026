@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@copo/db";
 import { checkMark, validatePattern, type Pattern } from "@copo/engine";
-import { MAX_UPLOAD_BYTES, parseMarksFile, type MarksPreview } from "@copo/excel";
+import { MAX_UPLOAD_BYTES, parseMarksFile, parsePaper, type MarksPreview, type PaperPreview } from "@copo/excel";
 import { editableOffering } from "@/lib/offering";
 import { ensureExam, findExam, gridColumns, isExamType, toPattern, type ExamTypeKey } from "@/lib/exam";
 
@@ -207,4 +207,21 @@ export async function applyMarksUpload(offeringId: string, type: string, rows: {
   await prisma.auditLog.create({ data: { userId: c.r.user.id, action: "MARKS_UPLOADED", entity: "Exam", entityId: exam.id, detail: { students: rows.length } } });
   refresh(offeringId);
   return { ok: `${rows.length} student${rows.length === 1 ? "" : "s"} loaded.` };
+}
+
+export type PaperUploadState = ({ error?: string } & Partial<PaperPreview>) | undefined;
+
+/** Reads the question-paper table (.docx) and returns it for the pattern. Nothing is saved here. */
+export async function parsePaperUpload(offeringId: string, type: string, _prev: PaperUploadState, form: FormData): Promise<PaperUploadState> {
+  const c = await ctx(offeringId, type);
+  if ("error" in c) return { error: c.error };
+  const file = form.get("file");
+  if (!(file instanceof File) || file.size === 0) return { error: "Choose the question paper (.docx) first." };
+  if (!file.name.toLowerCase().endsWith(".docx")) return { error: "Please upload the Word file (.docx) of the question paper. PDF papers cannot be read yet." };
+  if (file.size > MAX_UPLOAD_BYTES) return { error: "The file is larger than 5 MB." };
+  try {
+    return await parsePaper(Buffer.from(await file.arrayBuffer()));
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "The file could not be read." };
+  }
 }

@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useActionState, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { validatePattern, type Pattern } from "@copo/engine";
-import { copyPattern, savePattern } from "@/app/actions/exam";
+import { copyPattern, parsePaperUpload, savePattern } from "@/app/actions/exam";
 
 type Other = { type: string; label: string };
 const KL = ["", "K1", "K2", "K3", "K4", "K5", "K6"];
@@ -14,6 +14,8 @@ export function PatternEditor({ offeringId, type, canEdit, initial, coCodes, oth
   const [msg, setMsg] = useState<{ error?: string; ok?: string }>();
   const [pending, start] = useTransition();
   const [from, setFrom] = useState(others[0]?.type ?? "");
+  const [paper, paperAction, reading] = useActionState(parsePaperUpload.bind(null, offeringId, type), undefined);
+  const [paperNotes, setPaperNotes] = useState<string[]>();
   const problems = useMemo(() => validatePattern(p, coCodes), [p, coCodes]);
   const byQ = (n: number) => problems.filter((x) => x.question === n);
 
@@ -33,6 +35,28 @@ export function PatternEditor({ offeringId, type, canEdit, initial, coCodes, oth
     if (!r.error) router.refresh();
   });
 
+  // Puts the questions read from the paper into the table below. Nothing is saved until "Save pattern".
+  const usePaper = () => {
+    if (!paper?.questions) return;
+    const notes: string[] = [...(paper.warnings ?? [])];
+    const next = p.map((q) => ({ ...q, options: q.options.map((o) => ({ ...o })) }));
+    for (const pq of paper.questions) {
+      const q = next.find((x) => x.number === pq.number);
+      const o = q?.options.find((x) => x.label === pq.label);
+      const name = pq.label === "-" ? `Q${pq.number}` : `Q${pq.number}(${pq.label})`;
+      if (!q || !o) { notes.push(`${name}: not part of this pattern.`); continue; }
+      if (pq.marks !== null && pq.marks !== q.max) notes.push(`${name}: the paper says ${pq.marks} marks, the pattern has ${q.max}.`);
+      if (pq.cos.length === 1 && coCodes.includes(pq.cos[0])) o.co = pq.cos[0];
+      else if (pq.cos.length > 1) notes.push(`${name}: the paper lists ${pq.cos.join(" and ")}. One option can have only one CO, so choose it below (or change the paper).`);
+      else if (pq.cos.length === 1) notes.push(`${name}: ${pq.cos[0]} is not a CO of this course (add it in Step 2).`);
+      else notes.push(`${name}: no CO found in the paper.`);
+      o.unit = pq.unit; o.area = pq.area; o.kl = pq.kl; o.complexity = pq.complexity;
+    }
+    setP(next);
+    setPaperNotes(notes);
+    setMsg(undefined);
+  };
+
   const sections: { title: string; test: (part: string) => boolean }[] = [
     { title: "Part A (10 × 1 mark)", test: (x) => x === "A1" },
     { title: "Part A (10 × 3 marks)", test: (x) => x === "A3" },
@@ -48,6 +72,31 @@ export function PatternEditor({ offeringId, type, canEdit, initial, coCodes, oth
           <select id="copyfrom" className="field w-32" value={from} onChange={(e) => setFrom(e.target.value)}>{others.map((o) => <option key={o.type} value={o.type}>{o.label}</option>)}</select>
           <button className="btn-light" disabled={pending} onClick={() => confirm("This replaces COs and parts in this exam's pattern. Continue?") && copy()}>Copy</button>
         </div>
+      )}
+
+      {canEdit && (
+        <details className="card" open={!!paper}>
+          <summary className="cursor-pointer text-sm font-semibold">Fill the pattern from the question paper (.docx)</summary>
+          <p className="mt-2 text-sm text-slate-600">Upload the Word file of the question paper. The app reads its table (Q. No, Unit, Area, CO Mapping, BT Level, Complexity, Marks) and fills the CO, unit, area, KL and complexity below. You check it and press Save.</p>
+          <form action={paperAction} className="mt-2 flex flex-wrap items-end gap-3">
+            <input name="file" type="file" accept=".docx" className="field max-w-xs" />
+            <button className="btn-light" disabled={reading}>{reading ? "Reading…" : "Read the paper"}</button>
+          </form>
+          {paper?.error && <p role="alert" className="mt-2 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{paper.error}</p>}
+          {paper?.questions && (
+            <div className="mt-2 text-sm">
+              <p><strong>{paper.questions.length}</strong> question{paper.questions.length === 1 ? "" : "s"} found in the paper.</p>
+              {(paper.warnings?.length ?? 0) > 0 && <ul className="list-disc pl-5 text-amber-800">{paper.warnings!.map((w, i) => <li key={i}>{w}</li>)}</ul>}
+              {paper.questions.length > 0 && <button className="btn mt-2" onClick={usePaper}>Put these into the pattern below</button>}
+            </div>
+          )}
+          {paperNotes && (
+            <div role="status" className="mt-2 rounded-md bg-slate-50 px-3 py-2 text-sm">
+              <p className="font-medium">Filled in. Not saved yet.</p>
+              {paperNotes.length > 0 && <ul className="mt-1 list-disc pl-5 text-amber-800">{paperNotes.map((n, i) => <li key={i}>{n}</li>)}</ul>}
+            </div>
+          )}
+        </details>
       )}
 
       {sections.map((sec) => {

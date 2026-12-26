@@ -1,1 +1,1 @@
-{"name":"@copo/excel","private":true,"main":"./index.ts","types":"./index.ts","dependencies":{"exceljs":"^4.4.0"}}
+{"name":"@copo/excel","private":true,"main":"./index.ts","types":"./index.ts","dependencies":{"exceljs":"^4.4.0","jszip":"^3.10.2"}}
