@@ -21,13 +21,14 @@ const GUIDE: Record<string, { what: string; next?: string }> = {
   university: { what: "Enter the university grades when the result is out. Steps 6 and 7 open after this.", next: "attainment" },
   attainment: { what: "The CO attainment for this course. Provisional means the survey or the university result is not complete yet.", next: "po" },
   po: { what: "The PO and PSO attainment and whether each target is reached. Download the 7-step workbook above for the course file." },
+  file: { what: "Your course file checklist (21 sections) and the records it needs: flipped classes, project reviews and content beyond the syllabus. Items made by the app tick themselves." },
   learners: { what: "Slow and fast learners for every test, with the circular, minutes, retest sheet, assignments and the Excel course file." },
 };
 const BUILT = new Set(["setup", "cos", "internal", "survey", "university", "attainment", "po"]);
 
 export function Stepper({ offeringId, done }: { offeringId: string; done: Record<string, boolean> }) {
   const path = usePathname();
-  const current = STEPS.find((x) => path.endsWith(`/${x.key}`))?.key ?? (path.endsWith("/learners") ? "learners" : null);
+  const current = STEPS.find((x) => path.endsWith(`/${x.key}`))?.key ?? (path.endsWith("/learners") ? "learners" : path.endsWith("/file") ? "file" : null);
   const g = current ? GUIDE[current] : null;
   const nextLocked = g?.next === "attainment" && !done.university;
   return (
@@ -49,6 +50,7 @@ export function Stepper({ offeringId, done }: { offeringId: string; done: Record
         );
       })}
       <Link href={`/courses/${offeringId}/learners`} className={`rounded-full border px-3 py-1 ${path.endsWith("/learners") ? "border-indigo-600 bg-indigo-600 text-white" : "border-indigo-300 bg-indigo-50 text-indigo-800 hover:bg-indigo-100"}`}>Learner analysis</Link>
+      <Link href={`/courses/${offeringId}/file`} className={`rounded-full border px-3 py-1 ${path.endsWith("/file") ? "border-indigo-600 bg-indigo-600 text-white" : "border-indigo-300 bg-indigo-50 text-indigo-800 hover:bg-indigo-100"}`}>Course file</Link>
     </nav>
     {g && (
       <p className="mt-2 rounded-md bg-indigo-50 px-3 py-2 text-sm text-indigo-900">

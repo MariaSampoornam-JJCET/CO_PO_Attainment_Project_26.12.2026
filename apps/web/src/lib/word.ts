@@ -198,7 +198,7 @@ export async function flippedReportDoc(h: Header, o: { sessions: { no: number; t
     return [
       para("Report on Flipped Classroom", { bold: true, align: AlignmentType.CENTER, after: 160, size: 26, underline: true }),
       new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: [
-        r("Department / Programme", `${h.dept.replace(/^department of /i, "")} · B.Tech (Information Technology)`),
+        r("Department / Programme", `${h.dept.replace(/^department of /i, "")}`),
         r("Subject Name / Code / Date", `${h.courseName} / ${h.courseCode} / ${fmtDate(s.date)}`),
         r("Session", `Flipped Classroom - ${s.no}`),
         r("No. of Students", s.students), r("Materials Provided", s.materials),

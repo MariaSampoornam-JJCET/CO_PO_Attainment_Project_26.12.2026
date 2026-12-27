@@ -288,7 +288,15 @@ Tabs: **IAT-1 | IAT-2 | Model | University | Summary | Overall | Assignments**. 
 - **Word documents** (below each exam table, college logo in the header, Faculty left and HOD right): **Circular and minutes** for slow learners and for fast learners (the faculty fills circular date, meeting date, time, venue and chairperson; the fast-learner wording uses the course's limit, for example "scored 50 marks and above"); **Slow learners retest marks sheet** (Marks column from the retest marks entered).
 - **Assignments tab:** Assignment I lists the fast learners of IAT-1 and Assignment II those of IAT-2 (all students if that exam has no marks yet). The faculty types marks out of 10 and saves; **Download marks sheet (Word)**. Course file only.
 - **Impact analysis page (to build):** slow learners in IAT-1, IAT-2, Model and University, before retest against the university result, with analysis text and staff feedback. Locked until university grades exist.
-- **Slow-learner action plan (to build):** per slow learner, remedial notes and the retest table for the course file.
+- **Action plan tab:** per slow learner the problem, guidance and action taken (suggested from marks and arrears, edited by the faculty); **mentoring record** and **parents meeting letters** as Word files.
+
+### 4.11 Course file (built in part, ahead of Milestone 3)
+- **Course file** button beside Learner analysis. Records and marks here never change CO attainment.
+- **Checklist:** the college's 21 sections, common to all departments. Each item is *From the app* (ticks itself when the data exists), *Paper / handwritten* (the faculty ticks it) or *Coming later* (course handout, impact analysis).
+- **Flipped class:** 5 sessions (details and MCQs, typed or pasted), marks out of 10 each; Word reports, MCQ sheet with answer key, evaluation records and consolidated marks. A pasted question without four options or an answer is left out and reported.
+- **Project (PBL):** batches in register order, title, abstract, 4 weekly progress notes, 3 reviews out of 20 (average, rounded); Word list, abstracts, review sheets and consolidated marks.
+- **Content beyond the syllabus:** topic, MCQs, marks out of 10; Word MCQ sheet and evaluation record.
+- Not built yet: public auto-graded quiz link, evidence uploads, shared calendars, HOD final review, ZIP/PDF package.
 
 ---
 
@@ -615,4 +623,5 @@ Checked on 2026-12-26 against `OOP Course File 2025-26 SL & FL.xlsx` (CS25C07, I
 | 4 | A19 test with two faculty. | Acceptance |
 | 5 | Optional extra check on the public survey link (for example a class password), asked and not answered. | Survey |
 | 6 | HOD department profile screen (vision, mission, PEOs): not built yet; needed for the handout in Milestone 3. | Milestone 3 |
+| 8 | The flipped class report shows the department name only under Department / Programme; a programme name (for example B.Tech) is not stored. | Course file |
 | 7 | Delete the made-up test course ZZTEST1 and the test accounts before real use. | Cleanup |

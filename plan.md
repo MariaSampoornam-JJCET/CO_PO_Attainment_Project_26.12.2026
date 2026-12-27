@@ -144,6 +144,8 @@ generates it automatically from the marks already entered. It needs only each st
 
 ## 4b. Course file preparation (Milestone 3)
 
+**Status (2026-12-27):** checklist, flipped class, project and content-beyond-syllabus records are built (see spec 4.11). The rest of this section is still to do.
+
 The same app also helps the faculty prepare the **course file**, using the college checklist "Course File Contents" (21 sections).
 The checklist is **common to all computing departments** (IT, CSE, AI&DS, Cyber) and is fixed; HODs cannot add items.
 
