@@ -1,11 +1,11 @@
-import Anthropic from "@anthropic-ai/sdk";
-
-export type FlippedSuggestion = { materials: string; activities: string; remarks: string; views: string };
+/** AI draft of a flipped class session with Google's Gemini API, which has a free tier (key from Google AI Studio). */
+export type FlippedSuggestion = { searches: string[]; activities: string; remarks: string; views: string };
 export type FlippedResult = { ok: true; suggestion: FlippedSuggestion } | { ok: false; error: string };
 
+const MODEL = "gemini-3.8-flash";
+
 const SYSTEM = `You help an engineering faculty member draft the report of one flipped classroom session (students study the material before class and apply it in class).
-Search the web for freely available study material on the topic (lecture notes, tutorials, videos) suited to undergraduate engineering students, then answer.
-- materials: 2 to 4 items, each with a short title and a URL copied exactly from your search results.
+- searches: 2 to 3 short search phrases that would find good study material on the topic. Never write web addresses.
 - activities: 2 to 4 sentences on in-class activities that fit the topic and the knowledge level.
 - remarks: 1 to 2 sentences about the session.
 - views: 1 to 2 sentences of suggestions or other views.
@@ -14,68 +14,61 @@ Plain text, simple English, no markdown.`;
 
 const SCHEMA = {
   type: "object",
-  properties: {
-    materials: { type: "array", items: { type: "object", properties: { title: { type: "string" }, url: { type: "string" } }, required: ["title", "url"], additionalProperties: false } },
-    activities: { type: "string" },
-    remarks: { type: "string" },
-    views: { type: "string" },
-  },
-  required: ["materials", "activities", "remarks", "views"],
-  additionalProperties: false,
-} as const;
+  properties: { searches: { type: "array", items: { type: "string" } }, activities: { type: "string" }, remarks: { type: "string" }, views: { type: "string" } },
+  required: ["searches", "activities", "remarks", "views"],
+};
 
-/** The links the web search actually returned. */
-export function searchedUrls(content: unknown[]): Set<string> {
-  const out = new Set<string>();
-  for (const b of content as any[]) if (b?.type === "web_search_tool_result" && Array.isArray(b.content)) for (const r of b.content) if (typeof r?.url === "string") out.add(r.url);
-  return out;
-}
-
-/** A link the search did not return is dropped, so the report never carries a made-up address. */
-export function cleanSuggestion(raw: unknown, found: Set<string>): FlippedSuggestion {
-  const r = (raw ?? {}) as { materials?: unknown; activities?: unknown; remarks?: unknown; views?: unknown };
-  const text = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 1500) : "");
-  const materials = (Array.isArray(r.materials) ? (r.materials as any[]) : []).filter((m) => found.has(m?.url)).map((m) => `${text(m.title)}: ${m.url}`).join("\n");
-  return { materials, activities: text(r.activities), remarks: text(r.remarks), views: text(r.views) };
-}
-
-/** Drafts one session. Only the course, topic, knowledge level and the faculty's note go out: no names or marks. */
-export async function suggestFlipped(input: { course: string; topic: string; kLevel: string; note: string }): Promise<FlippedResult> {
-  const messages: Anthropic.Beta.BetaMessageParam[] = [
-    { role: "user", content: JSON.stringify({ course: input.course, topic: input.topic, knowledge_level: input.kLevel || "not given", faculty_note: input.note || "none" }) },
+/** Search pages for a phrase. The free tier has no web search, so the faculty picks the real page. */
+export const materialSearches = (phrase: string) => {
+  const q = encodeURIComponent(phrase);
+  return [
+    { label: "YouTube", url: `https://www.youtube.com/results?search_query=${q}` },
+    { label: "NPTEL", url: `https://www.google.com/search?q=${q}+site%3Anptel.ac.in` },
+    { label: "Web", url: `https://www.google.com/search?q=${q}` },
   ];
-  const found = new Set<string>();
+};
+
+/** The answer text is in the "model_output" step of the response. */
+export function readSuggestion(body: unknown): FlippedSuggestion | null {
+  const b = body as { status?: string; steps?: { type?: string; content?: { type?: string; text?: string }[] }[] } | null;
+  if (b?.status !== "completed") return null;
+  const out = (b.steps ?? []).filter((s) => s.type === "model_output").pop();
+  const json = (out?.content ?? []).map((c) => (c.type === "text" ? c.text ?? "" : "")).join("");
   try {
-    const client = new Anthropic();
-    for (let turn = 0; turn < 3; turn++) {
-      const res = await client.beta.messages
-        .stream({
-          model: "claude-opus-5-6",
-          max_tokens: 16000,
-          betas: ["server-side-fallback-2026-07-01"],
-          fallbacks: "default",
-          output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA as any } },
-          tools: [{ type: "web_search_20260318", name: "web_search", max_uses: 4 }],
-          system: SYSTEM,
-          messages,
-        })
-        .finalMessage();
-      for (const u of searchedUrls(res.content)) found.add(u);
-      if (res.stop_reason === "pause_turn") { messages.push({ role: "assistant", content: res.content }); continue; }
-      if (res.stop_reason === "refusal") return { ok: false, error: "The AI declined this request. Please fill the fields yourself." };
-      if (res.stop_reason !== "end_turn") return { ok: false, error: "The AI answer was incomplete. Please try again." };
-      // text written around the searches comes first: the JSON is the last text block
-      const last = res.content.filter((b) => b.type === "text").pop();
-      if (!last || last.type !== "text") return { ok: false, error: "The AI returned no answer. Please try again." };
-      return { ok: true, suggestion: cleanSuggestion(JSON.parse(last.text), found) };
+    const r = JSON.parse(json) as Record<string, unknown>;
+    const text = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 1500) : "");
+    const searches = (Array.isArray(r.searches) ? r.searches : []).map(text).filter(Boolean).slice(0, 3);
+    return { searches, activities: text(r.activities), remarks: text(r.remarks), views: text(r.views) };
+  } catch {
+    return null;
+  }
+}
+
+/** Only the course, topic, knowledge level and the faculty's note go out: no names or marks. */
+export async function suggestFlipped(input: { course: string; topic: string; kLevel: string; note: string }): Promise<FlippedResult> {
+  const fail = (error: string): FlippedResult => ({ ok: false, error });
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) return fail("AI suggestions are not switched on yet. The administrator must add a free Google AI Studio key (GEMINI_API_KEY) to the server settings.");
+  try {
+    const res = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": key, "Api-Revision": "2026-05-20" },
+      body: JSON.stringify({
+        model: MODEL,
+        input: `${SYSTEM}\n\nSession:\n${JSON.stringify({ course: input.course, topic: input.topic, knowledge_level: input.kLevel || "not given", faculty_note: input.note || "none" })}`,
+        response_format: { type: "text", mime_type: "application/json", schema: SCHEMA },
+      }),
+      signal: AbortSignal.timeout(60_000),
+    });
+    if (res.status === 429) return fail("The free limit is used up for now. Please try again later.");
+    if (!res.ok) {
+      console.error("Gemini", res.status, (await res.text()).slice(0, 500));
+      return fail(`The AI service returned an error (${res.status}). The administrator can check the key and the server log.`);
     }
-    return { ok: false, error: "The search took too long. Please try again." };
+    const suggestion = readSuggestion(await res.json());
+    return suggestion ? { ok: true, suggestion } : fail("The AI gave no usable answer. Please try again, or fill the fields yourself.");
   } catch (e) {
-    if (e instanceof Anthropic.AuthenticationError || (e instanceof Error && /authentication method|api.?key/i.test(e.message)))
-      return { ok: false, error: "AI suggestions are not switched on yet. The administrator must add an Anthropic API key (ANTHROPIC_API_KEY) to the server settings." };
-    if (e instanceof Anthropic.RateLimitError) return { ok: false, error: "The AI service is busy. Please wait a minute and try again." };
-    if (e instanceof Anthropic.APIConnectionError) return { ok: false, error: "Could not reach the AI service. Check the internet connection and try again." };
     console.error(e);
-    return { ok: false, error: "The AI suggestion failed. Please try again, or fill the fields yourself." };
+    return fail("Could not reach the AI service. Check the internet connection and try again.");
   }
 }
