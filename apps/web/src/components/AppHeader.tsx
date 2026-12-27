@@ -13,6 +13,7 @@ export function AppHeader({ user }: { user: CurrentUser }) {
               <>
                 <Link href="/admin/faculty" className="hover:text-slate-900">Faculty accounts</Link>
                 <Link href="/admin/courses" className="hover:text-slate-900">Department courses</Link>
+                <Link href="/admin/department" className="hover:text-slate-900">Department profile</Link>
               </>
             ) : (
               <Link href="/courses" className="hover:text-slate-900">My courses</Link>

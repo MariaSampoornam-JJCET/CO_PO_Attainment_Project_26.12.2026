@@ -601,6 +601,7 @@ Checked on 2026-12-26 against `OOP Course File 2025-26 SL & FL.xlsx` (CS25C07, I
 | Mapping suggestion | Rule-based in Milestone 1 (no AI key). The Claude version is Milestone 2. |
 | Either/or marks | Zeros typed in the unanswered option are not a conflict; marks above 0 in both options are. |
 | Database and hosting while building | Neon free PostgreSQL (Singapore) with a `dev` branch; no Docker; final hosting decided at deployment. |
+| Production hosting (decided 2026-12-27) | Vercel (Pro) for the app and Neon (Launch) for the database, both in Singapore. Separate production database; restore window up to 7 days, plus a daily export kept outside Neon. Not deployed yet. |
 
 ### Changes made during the build (differences from the first draft)
 - Login is a custom signed cookie, not Auth.js; admin-created accounts only.
@@ -622,6 +623,6 @@ Checked on 2026-12-26 against `OOP Course File 2025-26 SL & FL.xlsx` (CS25C07, I
 | 3 | Slow-learner action plan: wording and table layout. | Course file |
 | 4 | A19 test with two faculty. | Acceptance |
 | 5 | Optional extra check on the public survey link (for example a class password), asked and not answered. | Survey |
-| 6 | HOD department profile screen (vision, mission, PEOs): not built yet; needed for the handout in Milestone 3. | Milestone 3 |
+| 6 | HOD department profile screen (vision, mission, PEOs): built (**Department profile** in the HOD menu). The course handout that uses it is still to build. | Milestone 3 |
 | 8 | The flipped class report shows the department name only under Department / Programme; a programme name (for example B.Tech) is not stored. | Course file |
 | 7 | Delete the made-up test course ZZTEST1 and the test accounts before real use. | Cleanup |

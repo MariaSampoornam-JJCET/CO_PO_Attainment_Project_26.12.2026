@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "dev": "dotenv -e ../../.env.local -e ../../.env -- next dev",
-    "build": "dotenv -e ../../.env.local -e ../../.env -- next build",
+    "build": "prisma generate --config ../../prisma.config.ts && dotenv -e ../../.env.local -e ../../.env -- next build",
     "start": "dotenv -e ../../.env.local -e ../../.env -- next start"
   },
   "dependencies": {
