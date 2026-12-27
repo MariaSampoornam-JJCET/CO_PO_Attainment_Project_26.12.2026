@@ -1,8 +1,9 @@
 import { prisma } from "@copo/db";
 import { loadOffering } from "@/lib/offering";
 import { docHeader, learnerData } from "@/lib/learners";
-import { fmtDate, flippedReportDoc, mcqDoc, tableDoc } from "@/lib/word";
-import { getActivityMarks, getEntry, type ActivityKind } from "@/lib/coursefile";
+import { fmtDate, fmtTime, flippedReportDoc, mcqDoc, openHourDoc, tableDoc } from "@/lib/word";
+import { openHourReport, type Visit } from "@/lib/openhour";
+import { getActivityMarks, getEntries, getEntry, type ActivityKind } from "@/lib/coursefile";
 import type { Session } from "../Flipped";
 import type { ProjectData } from "../Project";
 import type { Mcq } from "@/lib/mcq";
@@ -30,6 +31,16 @@ export async function GET(req: Request, { params }: { params: Promise<{ offering
     return send(await tableDoc(h, { heading, sub, info: `${h.courseCode} - ${h.courseName} · Total marks ${max}`, headers: ["S.NO", "REG NO", "NAME OF THE STUDENTS", `MARKS (Total ${max})`], widths: [8, 24, 48, 20], rows: students.map((s, i) => [String(i + 1), s.regNo, s.name, cell(m[s.id])]) }), name);
   };
 
+  if (btn === "openhour") {
+    const rep = openHourReport(Object.values(await getEntries<Visit>(offeringId, "OPENHOUR")), students);
+    if (!rep.rows.length) return bad("No open hour visit has been entered yet.");
+    return send(await openHourDoc(h, {
+      visits: rep.rows.map((x, i) => [String(i + 1), [fmtDate(x.date), x.time ? fmtTime(x.time) : ""].filter(Boolean).join("\n"), x.regNo, x.name, x.topic, x.doubt, x.material ? `${x.clarification}\nMaterial: ${x.material}` : x.clarification, ""]),
+      attendance: rep.attendance.map((a, i) => [String(i + 1), a.regNo, a.name, String(a.dates.length), a.dates.map(fmtDate).join(", ")]),
+      summary: `Visits recorded: ${rep.visits}. Students who came: ${rep.attendance.length} of ${students.length}.`,
+      topics: rep.topics.map((t, i) => [String(i + 1), t.topic, String(t.count)]),
+    }), "open-hours-semester-report");
+  }
   if (btn.startsWith("flipped")) {
     const sessions = (await getEntry<Session[]>(offeringId, "FLIPPED", "main")) ?? [];
     const n = Number(q.get("s")) || 1;

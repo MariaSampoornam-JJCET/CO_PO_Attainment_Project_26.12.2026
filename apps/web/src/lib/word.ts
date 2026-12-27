@@ -1,4 +1,4 @@
-import { AlignmentType, BorderStyle, Document, Header as DocHeader, ImageRun, Packer, Paragraph, ShadingType, Table, TableCell, TableRow, TextRun, WidthType } from "docx";
+import { AlignmentType, BorderStyle, Document, Header as DocHeader, ImageRun, Packer, PageOrientation, Paragraph, ShadingType, Table, TableCell, TableRow, TextRun, WidthType } from "docx";
 import { LOGO } from "./logo";
 
 /** Word documents for the learner meetings (the SL_FL circular and minutes layout). Plain data in, .docx bytes out. */
@@ -152,6 +152,23 @@ export async function tableDoc(h: Header, o: { heading: string; sub?: string; in
     grid(o.headers, o.widths, o.rows),
     ...signatures(o.left ?? "Faculty", o.right ?? "HOD"),
   ]);
+}
+
+/** Open hours semester report, landscape: the visits, the attendance and a short summary. */
+export async function openHourDoc(h: Header, o: { visits: string[][]; attendance: string[][]; summary: string; topics: string[][] }): Promise<Buffer> {
+  const head = (t: string) => para(t, { bold: true, before: 240, after: 120 });
+  return Packer.toBuffer(new Document({ sections: [{ properties: { page: { ...PAGE, size: { orientation: PageOrientation.LANDSCAPE } } }, headers: letterhead(), children: [
+    ...title(h),
+    para("OPEN HOURS - SEMESTER REPORT", { bold: true, align: AlignmentType.CENTER, after: 60, size: 26, underline: true }),
+    para(`${h.courseCode} - ${h.courseName} · ${secTail(h)} · Faculty: ${h.faculty}`, { align: AlignmentType.CENTER, after: 200 }),
+    grid(["S.No", "Date and time", "Register No.", "Student name", "Topic", "Doubt raised", "Clarification given", "Student signature"], [5, 10, 11, 13, 11, 18, 22, 10], o.visits),
+    head("Attendance"),
+    grid(["S.No", "Register No.", "Student name", "Visits", "Dates"], [6, 18, 28, 8, 40], o.attendance),
+    head("Summary"),
+    para(o.summary),
+    grid(["S.No", "Topic asked about", "Visits"], [8, 72, 20], o.topics),
+    ...signatures("Faculty", "HOD"),
+  ] }] }));
 }
 
 /** Slow learners' record (mentoring): problem faced, guidance, action taken, signature. Same table as the department's record. */

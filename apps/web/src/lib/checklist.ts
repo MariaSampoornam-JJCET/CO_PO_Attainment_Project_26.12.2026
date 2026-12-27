@@ -3,7 +3,7 @@ export type Facts = {
   studentCount: number; cosDone: boolean; seeDone: boolean; surveyDone: boolean;
   exams: Record<"IAT1" | "IAT2" | "MODEL", boolean>; // has marks
   mentor: Record<"IAT1" | "IAT2" | "MODEL", boolean>; // action plan saved
-  assignments: Record<1 | 2, boolean>; flipped: boolean; flippedMarks: boolean; project: boolean; projectMarks: boolean; cbsMarks: boolean; cbsMcq: boolean;
+  assignments: Record<1 | 2, boolean>; flipped: boolean; flippedMarks: boolean; project: boolean; projectMarks: boolean; cbsMarks: boolean; cbsMcq: boolean; openHours: boolean;
 };
 /** APP = the app makes it (link, and ticked by itself when the data exists); HAND = a signed, handwritten or uploaded paper the faculty ticks; LATER = planned. */
 export type Item = { id: string; label: string; type: "APP" | "HAND" | "LATER"; href?: string; auto?: (f: Facts) => boolean };
@@ -68,7 +68,7 @@ export const CHECKLIST: Section[] = [
     { id: "pbl-samples", label: "Sample projects and abstracts", type: "APP", href: "file?tab=PROJECT", auto: (f) => f.project },
   ] },
   { no: 15, title: "Class Committee Meeting Minutes", items: [{ id: "cc-circ", label: "Circulars", type: "HAND" }, { id: "cc-members", label: "Member list", type: "HAND" }, { id: "cc-min", label: "Meeting minutes", type: "HAND" }] },
-  { no: 16, title: "Open Hours", items: [{ id: "oh-rep", label: "Reports", type: "HAND" }, { id: "oh-att", label: "Attendance", type: "HAND" }, { id: "oh-mat", label: "Materials", type: "HAND" }] },
+  { no: 16, title: "Open Hours", items: [{ id: "oh-rep", label: "Reports", type: "APP", href: "file?tab=OPEN", auto: (f) => f.openHours }, { id: "oh-att", label: "Attendance", type: "APP", href: "file?tab=OPEN", auto: (f) => f.openHours }, { id: "oh-mat", label: "Materials", type: "HAND" }] },
   { no: 17, title: "Content Beyond the Syllabus", items: [
     { id: "cbs-rep", label: "Report, attendance, PPTs, materials and justification documents", type: "HAND" },
     { id: "cbs-mcq", label: "MCQs", type: "APP", href: "file?tab=CBS", auto: (f) => f.cbsMcq },

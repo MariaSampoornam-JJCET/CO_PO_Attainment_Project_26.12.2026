@@ -9,8 +9,10 @@ import { Checklist } from "./Checklist";
 import { Flipped, type Session } from "./Flipped";
 import { Project, type ProjectData } from "./Project";
 import { Cbs } from "./Cbs";
+import { OpenHours } from "./OpenHours";
+import type { Visit } from "@/lib/openhour";
 
-const TABS = [["CHECK", "Checklist"], ["FLIPPED", "Flipped class"], ["PROJECT", "Project (PBL)"], ["CBS", "Content beyond syllabus"]] as const;
+const TABS = [["CHECK", "Checklist"], ["FLIPPED", "Flipped class"], ["PROJECT", "Project (PBL)"], ["CBS", "Content beyond syllabus"], ["OPEN", "Open hours"]] as const;
 
 export default async function CourseFile({ params, searchParams }: { params: Promise<{ offeringId: string }>; searchParams: Promise<{ tab?: string }> }) {
   const { offeringId } = await params;
@@ -22,11 +24,12 @@ export default async function CourseFile({ params, searchParams }: { params: Pro
 
   let body: React.ReactNode = null;
   if (tab === "CHECK") {
-    const [p, d, mentor, ticks, flipped, fm, project, pm, cbs, cm, assign] = await Promise.all([
+    const [p, d, mentor, ticks, flipped, fm, project, pm, cbs, cm, assign, visits] = await Promise.all([
       stepProgress(offeringId), learnerData(offeringId), getEntries(offeringId, "MENTOR"), getEntry<Record<string, boolean>>(offeringId, "CHECK", "main"),
       getEntry<Session[]>(offeringId, "FLIPPED", "main"), getActivityMarks(offeringId, "FLIPPED"), getEntry<ProjectData>(offeringId, "PROJECT", "main"), getActivityMarks(offeringId, "PROJECT"),
       getEntry<{ mcqs?: Mcq[] }>(offeringId, "CBS", "main"), getActivityMarks(offeringId, "CBS"),
       prisma.assignmentMark.groupBy({ by: ["number"], where: { student: { offeringId } }, _count: true }),
+      getEntries<Visit>(offeringId, "OPENHOUR"),
     ]);
     const has = (o: Record<number, unknown>) => Object.keys(o).length > 0;
     const f: Facts = {
@@ -34,7 +37,7 @@ export default async function CourseFile({ params, searchParams }: { params: Pro
       exams: { IAT1: !!d.exams.IAT1, IAT2: !!d.exams.IAT2, MODEL: !!d.exams.MODEL }, mentor: { IAT1: "IAT1" in mentor, IAT2: "IAT2" in mentor, MODEL: "MODEL" in mentor },
       assignments: { 1: assign.some((a) => a.number === 1), 2: assign.some((a) => a.number === 2) },
       flipped: Array.isArray(flipped) && flipped.some((s) => s.topic), flippedMarks: has(fm), project: !!project && Object.values(project.batches ?? {}).some((b) => b.title), projectMarks: has(pm),
-      cbsMcq: (cbs?.mcqs?.length ?? 0) > 0, cbsMarks: has(cm),
+      cbsMcq: (cbs?.mcqs?.length ?? 0) > 0, cbsMarks: has(cm), openHours: Object.keys(visits).length > 0,
     };
     body = <Checklist offeringId={offeringId} canEdit={canEdit} ticks={ticks ?? {}}
       sections={CHECKLIST.map((s) => ({ no: s.no, title: s.title, note: s.note, items: s.items.map((i) => ({ id: i.id, label: i.label, type: i.type, href: i.href ? `${base}${i.href}` : null, auto: i.auto ? i.auto(f) : false })) }))} />;
@@ -44,6 +47,8 @@ export default async function CourseFile({ params, searchParams }: { params: Pro
   } else if (tab === "PROJECT") {
     const [data, marks] = await Promise.all([getEntry<ProjectData>(offeringId, "PROJECT", "main"), getActivityMarks(offeringId, "PROJECT")]);
     body = <Project offeringId={offeringId} initial={{ batches: data?.batches ?? {}, byStudent: data?.byStudent ?? {}, reviewers: data?.reviewers ?? [] }} students={students} marks={marks} canEdit={canEdit} />;
+  } else if (tab === "OPEN") {
+    body = <OpenHours offeringId={offeringId} visits={await getEntries<Visit>(offeringId, "OPENHOUR")} students={students} canEdit={canEdit} />;
   } else {
     const [data, marks] = await Promise.all([getEntry<{ topic?: string; mcqs?: Mcq[] }>(offeringId, "CBS", "main"), getActivityMarks(offeringId, "CBS")]);
     body = <Cbs offeringId={offeringId} topic={data?.topic ?? ""} mcqs={data?.mcqs ?? []} students={students} marks={marks} canEdit={canEdit} />;

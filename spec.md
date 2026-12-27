@@ -296,6 +296,7 @@ Tabs: **IAT-1 | IAT-2 | Model | University | Summary | Overall | Assignments**. 
 - **Flipped class:** 5 sessions (details and MCQs, typed or pasted; **Suggest with AI** (Gemini API free tier, `GEMINI_API_KEY`) drafts activities, remarks and views into the empty fields and offers material searches; the faculty picks the links), marks out of 10 each; Word reports, MCQ sheet with answer key, evaluation records and consolidated marks. A pasted question without four options or an answer is left out and reported.
 - **Project (PBL):** batches in register order, title, abstract, 4 weekly progress notes, 3 reviews out of 20 (average, rounded); Word list, abstracts, review sheets and consolidated marks.
 - **Content beyond the syllabus:** topic, MCQs, marks out of 10; Word MCQ sheet and evaluation record.
+- **Open hours:** the faculty records each visit (date, time, students from the class list, topic, doubt, clarification, material); landscape Word semester report with signature column, attendance and most-asked topics. Ticks checklist section 16 Reports and Attendance.
 - Not built yet: public auto-graded quiz link, evidence uploads, shared calendars, HOD final review, ZIP/PDF package.
 
 ---

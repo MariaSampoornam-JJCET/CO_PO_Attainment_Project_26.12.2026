@@ -1,8 +1,8 @@
 import { prisma } from "@copo/db";
 
 /** Course file content stored as small JSON documents, one per (kind, key). */
-export type Kind = "CHECK" | "MENTOR" | "FLIPPED" | "PROJECT" | "CBS" | "FILE";
-export const KINDS: Kind[] = ["CHECK", "MENTOR", "FLIPPED", "PROJECT", "CBS", "FILE"];
+export type Kind = "CHECK" | "MENTOR" | "FLIPPED" | "PROJECT" | "CBS" | "FILE" | "OPENHOUR";
+export const KINDS: Kind[] = ["CHECK", "MENTOR", "FLIPPED", "PROJECT", "CBS", "FILE", "OPENHOUR"];
 export const ACTIVITY_MAX = { FLIPPED: 10, PROJECT: 20, CBS: 10 } as const;
 export type ActivityKind = keyof typeof ACTIVITY_MAX;
 

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@copo/db";
 import { editableOffering } from "@/lib/offering";
 import { suggestFlipped, type FlippedResult } from "@/lib/flipped-ai";
+import { cleanVisit } from "@/lib/openhour";
 import { ACTIVITY_MAX, KINDS, type ActivityKind, type Kind } from "@/lib/coursefile";
 
 type Msg = { error?: string; ok?: string };
@@ -59,4 +60,26 @@ export async function suggestFlippedSession(offeringId: string, topic: string, k
   if (!topic.trim()) return { ok: false, error: "Enter the topic of the session first." };
   const o = await prisma.courseOffering.findUniqueOrThrow({ where: { id: offeringId }, select: { course: { select: { code: true, name: true } } } });
   return suggestFlipped({ course: `${o.course.code} ${o.course.name}`, topic: topic.trim().slice(0, 300), kLevel: kLevel.trim().slice(0, 100), note: note.trim().slice(0, 500) });
+}
+
+/** Adds an open hour visit, or changes the one with this id. */
+export async function saveVisit(offeringId: string, id: string, data: unknown): Promise<Msg> {
+  try {
+    const r = await editableOffering(offeringId);
+    if (!r.ok) return { error: r.error };
+    const ids = new Set((await prisma.student.findMany({ where: { offeringId }, select: { id: true } })).map((s) => s.id));
+    const c = cleanVisit(data, ids);
+    if ("error" in c) return { error: c.error };
+    return saveEntry(offeringId, "OPENHOUR", id || crypto.randomUUID(), c.visit);
+  } catch (e) { return fail(e); }
+}
+
+export async function removeVisit(offeringId: string, id: string): Promise<Msg> {
+  try {
+    const r = await editableOffering(offeringId);
+    if (!r.ok) return { error: r.error };
+    await prisma.courseFileEntry.deleteMany({ where: { offeringId, kind: "OPENHOUR", key: id } });
+    refresh(offeringId);
+    return { ok: "Visit removed." };
+  } catch (e) { return fail(e); }
 }
