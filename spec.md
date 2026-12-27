@@ -293,7 +293,7 @@ Tabs: **IAT-1 | IAT-2 | Model | University | Summary | Overall | Assignments**. 
 ### 4.11 Course file (built in part, ahead of Milestone 3)
 - **Course file** button beside Learner analysis. Records and marks here never change CO attainment.
 - **Checklist:** the college's 21 sections, common to all departments. Each item is *From the app* (ticks itself when the data exists), *Paper / handwritten* (the faculty ticks it) or *Coming later* (course handout, impact analysis).
-- **Flipped class:** 5 sessions (details and MCQs, typed or pasted), marks out of 10 each; Word reports, MCQ sheet with answer key, evaluation records and consolidated marks. A pasted question without four options or an answer is left out and reported.
+- **Flipped class:** 5 sessions (details and MCQs, typed or pasted; **Suggest with AI** drafts materials from a web search, activities, remarks and views into the empty fields, for the faculty to check), marks out of 10 each; Word reports, MCQ sheet with answer key, evaluation records and consolidated marks. A pasted question without four options or an answer is left out and reported.
 - **Project (PBL):** batches in register order, title, abstract, 4 weekly progress notes, 3 reviews out of 20 (average, rounded); Word list, abstracts, review sheets and consolidated marks.
 - **Content beyond the syllabus:** topic, MCQs, marks out of 10; Word MCQ sheet and evaluation record.
 - Not built yet: public auto-graded quiz link, evidence uploads, shared calendars, HOD final review, ZIP/PDF package.

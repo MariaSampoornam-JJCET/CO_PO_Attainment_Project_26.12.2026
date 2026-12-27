@@ -26,7 +26,7 @@ function cell(text: string, o: { bold?: boolean; w?: number; align?: (typeof Ali
     shading: o.shade ? { type: ShadingType.CLEAR, fill: "EDEDED", color: "auto" } : undefined,
     borders: { top: line, bottom: line, left: line, right: line },
     margins: { top: 60, bottom: 60, left: 80, right: 80 },
-    children: [new Paragraph({ children: [run(text, { bold: o.bold, size: 22 })], alignment: o.align })],
+    children: text.split("\n").map((t) => new Paragraph({ children: [run(t, { bold: o.bold, size: 22 })], alignment: o.align })),
   });
 }
 function grid(headers: string[], widths: number[], rows: string[][]) {

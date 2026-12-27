@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@copo/db";
 import { editableOffering } from "@/lib/offering";
+import { suggestFlipped, type FlippedResult } from "@/lib/flipped-ai";
 import { ACTIVITY_MAX, KINDS, type ActivityKind, type Kind } from "@/lib/coursefile";
 
 type Msg = { error?: string; ok?: string };
@@ -49,4 +50,13 @@ export async function saveActivityMarks(offeringId: string, kind: ActivityKind, 
     refresh(offeringId);
     return { ok: "Marks saved." };
   } catch (e) { return fail(e); }
+}
+
+/** AI draft of a flipped class session. Nothing is saved: the faculty checks the text and saves it. */
+export async function suggestFlippedSession(offeringId: string, topic: string, kLevel: string, note: string): Promise<FlippedResult> {
+  const r = await editableOffering(offeringId);
+  if (!r.ok) return { ok: false, error: r.error! };
+  if (!topic.trim()) return { ok: false, error: "Enter the topic of the session first." };
+  const o = await prisma.courseOffering.findUniqueOrThrow({ where: { id: offeringId }, select: { course: { select: { code: true, name: true } } } });
+  return suggestFlipped({ course: `${o.course.code} ${o.course.name}`, topic: topic.trim().slice(0, 300), kLevel: kLevel.trim().slice(0, 100), note: note.trim().slice(0, 500) });
 }

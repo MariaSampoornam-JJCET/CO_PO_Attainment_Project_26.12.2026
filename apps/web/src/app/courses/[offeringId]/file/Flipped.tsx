@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { saveEntry } from "@/app/actions/coursefile";
+import { saveEntry, suggestFlippedSession } from "@/app/actions/coursefile";
 import type { Mcq } from "@/lib/mcq";
 import { MarksGrid, McqEditor, Note, type Msg } from "./Shared";
 
@@ -13,7 +13,20 @@ export function Flipped({ offeringId, initial, students, marks, canEdit, units }
   const [open, setOpen] = useState(0);
   const [msg, setMsg] = useState<Msg>();
   const [pending, start] = useTransition();
-  const set = (i: number, p: Partial<Session>) => setS(s.map((x, j) => (j === i ? { ...x, ...p } : x)));
+  const set = (i: number, p: Partial<Session>) => setS((all) => all.map((x, j) => (j === i ? { ...x, ...p } : x)));
+  const [note, setNote] = useState("");
+  const [aiMsg, setAiMsg] = useState<Msg>();
+  const [asking, ask] = useTransition();
+  const suggest = (i: number) => ask(async () => {
+    setAiMsg(undefined);
+    try {
+      const r = await suggestFlippedSession(offeringId, s[i].topic, s[i].kLevel, note);
+      if (!r.ok) return setAiMsg({ error: r.error });
+      // only empty fields are filled, so nothing the faculty typed is lost
+      setS((all) => all.map((x, j) => (j !== i ? x : { ...x, materials: x.materials || r.suggestion.materials, activities: x.activities || r.suggestion.activities, remarks: x.remarks || r.suggestion.remarks, views: x.views || r.suggestion.views })));
+      setAiMsg({ ok: `Draft added to the empty fields of session ${i + 1}. Open each link and correct the text before saving.` });
+    } catch { setAiMsg({ error: "The suggestion did not finish. Please try again." }); }
+  });
   const save = () => start(async () => setMsg(await saveEntry(offeringId, "FLIPPED", "main", s)));
   const dl = (btn: string, n?: number) => `/courses/${offeringId}/file/download?btn=${btn}${n ? `&s=${n}` : ""}`;
   const f = (label: string, k: keyof Session, i: number, area = false) => (
@@ -26,11 +39,21 @@ export function Flipped({ offeringId, initial, students, marks, canEdit, units }
       <section className="card">
         <h3 className="text-sm font-semibold">Flipped classroom: one topic for each unit</h3>
         <p className="mt-1 text-sm text-slate-600">Fill the session details and the MCQs. The report, the MCQ sheet with the answer key and the evaluation record are made as Word files. Marks are out of 10 for each session.</p>
-        <div className="mt-3 flex flex-wrap gap-2">{s.map((x, i) => <button key={i} className={`rounded-full border px-3 py-1 text-sm ${open === i ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-300 bg-white"}`} onClick={() => setOpen(i)}>Session {i + 1}{x.topic ? " ✓" : ""}</button>)}</div>
+        <div className="mt-3 flex flex-wrap gap-2">{s.map((x, i) => <button key={i} className={`rounded-full border px-3 py-1 text-sm ${open === i ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-300 bg-white"}`} onClick={() => { setOpen(i); setNote(""); setAiMsg(undefined); }}>Session {i + 1}{x.topic ? " ✓" : ""}</button>)}</div>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           {f("Topic (one unit)", "topic", open)}{f("Date", "date", open)}
           {f("Number of students", "students", open)}{f("Knowledge level delivered (for example Understand - K2, Apply - K3)", "kLevel", open)}
-          <div className="sm:col-span-2">{f("Materials provided (links)", "materials", open)}</div>
+          {canEdit && (
+            <div className="rounded-md border border-indigo-200 bg-indigo-50 p-3 sm:col-span-2">
+              <label className="block text-sm font-medium">What happened in the session? <span className="font-normal text-slate-500">(optional, one line)</span>
+                <input className="field mt-1" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder="for example: students needed more examples on inheritance" />
+              </label>
+              <button type="button" className="btn-light mt-2" disabled={asking || !s[open].topic.trim()} onClick={() => suggest(open)}>{asking ? "Searching… this can take a minute" : "Suggest with AI"}</button>
+              <p className="mt-1 text-xs text-slate-600">Enter the topic and knowledge level first. It drafts the empty fields below: materials, activities, remarks and views.</p>
+              <Note m={aiMsg} />
+            </div>
+          )}
+          <div className="sm:col-span-2">{f("Materials provided (links)", "materials", open, true)}</div>
           <div className="sm:col-span-2">{f("Activities performed", "activities", open, true)}</div>
           <div className="sm:col-span-2">{f("Remarks about the session", "remarks", open, true)}</div>
           <div className="sm:col-span-2">{f("Any other views", "views", open, true)}</div>
